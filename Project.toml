@@ -1,0 +1,25 @@
+name = "NuGA"
+uuid = "6f0b9d0e-3a51-4c8e-9d53-7f1f2b7a6c21"
+version = "0.6.2"
+
+[deps]
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+Logging = "56ddb016-857b-54e1-b83d-db4d58db5568"
+Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+
+[compat]
+LinearAlgebra = "1.10"
+Logging = "1.10"
+Printf = "1.10"
+Random = "1.10"
+TOML = "1"
+Test = "1.10"
+julia = "1.10"
+
+[extras]
+TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["TOML", "Test"]
