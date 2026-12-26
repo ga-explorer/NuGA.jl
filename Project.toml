@@ -1,6 +1,6 @@
 name = "NuGA"
 uuid = "6f0b9d0e-3a51-4c8e-9d53-7f1f2b7a6c21"
-version = "0.6.2"
+version = "0.11.0"
 
 [deps]
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"

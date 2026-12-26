@@ -6,8 +6,10 @@ versor(g::CGaGeometricSpace, columns) = isempty(columns) ? identity_similitude(g
 
 sphere_column(c, squared_radius::Real) = (c, 1.0, (dot(c, c) - squared_radius) / 2)
 
-# Dilation about c by the factor s: the inversion in the unit sphere, then in the sphere of squared radius s
-dilation_columns(c, s::Real) = [sphere_column(c, s), sphere_column(c, 1.0)]
+# Dilation about c by the factor s: the inversions in two concentric spheres of squared radius ρ² and s ρ² with ρ² = 1 + |c|². Every ρ gives the same
+# versor. A small sphere far from the origin is nearly a null vector and loses digits, and this ρ keeps the Euclidean size of the normals close to
+# their metric size.
+dilation_columns(c, s::Real) = (square = 1 + dot(c, c); [sphere_column(c, s * square), sphere_column(c, square)])
 
 # x -> −x as two reflections in the plane of e_o and e_∞: the versor o ∧ ∞
 origin_reflection_columns(g::CGaGeometricSpace) = (z = zeros(dimensions(g)); [(z, -1.0, 0.5), (z, 1.0, 0.5)])

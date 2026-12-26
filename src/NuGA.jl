@@ -45,9 +45,12 @@ include("exports.jl")
 # The parts that build on the core are modules of their own: `using NuGA.Algebra` and so on.
 include("algebra/Algebra.jl")
 include("linalg/LinAlg.jl")
+include("calculus/Calculus.jl")
 include("signals/Signals.jl")
 include("geometry/Geometry.jl")
 include("symmetry/Symmetry.jl")
+include("filtering/Filtering.jl")
+include("estimation/Estimation.jl")
 include("validations/Validations.jl")
 
 end # module NuGA

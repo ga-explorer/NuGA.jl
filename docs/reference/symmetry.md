@@ -2,18 +2,133 @@
 
 Written by `docs/make_reference.jl` from the docstrings.
 
+- [`src/symmetry/causal.jl`](#srcsymmetrycausaljl)
 - [`src/symmetry/commutant.jl`](#srcsymmetrycommutantjl)
 - [`src/symmetry/dft_rotor.jl`](#srcsymmetrydft_rotorjl)
 - [`src/symmetry/dihedral.jl`](#srcsymmetrydihedraljl)
 - [`src/symmetry/dual_polarization.jl`](#srcsymmetrydual_polarizationjl)
 - [`src/symmetry/groups.jl`](#srcsymmetrygroupsjl)
 - [`src/symmetry/ladder.jl`](#srcsymmetryladderjl)
+- [`src/symmetry/modes.jl`](#srcsymmetrymodesjl)
 - [`src/symmetry/operators.jl`](#srcsymmetryoperatorsjl)
 - [`src/symmetry/passivity.jl`](#srcsymmetrypassivityjl)
 - [`src/symmetry/polarization.jl`](#srcsymmetrypolarizationjl)
 - [`src/symmetry/steered.jl`](#srcsymmetrysteeredjl)
 - [`src/symmetry/time_frequency.jl`](#srcsymmetrytime_frequencyjl)
 - [`src/symmetry/transforms.jl`](#srcsymmetrytransformsjl)
+
+## src/symmetry/causal.jl
+
+Causal passivity of state-space models, and the exact stability margin of loops that are not normal.
+
+### ModePassivity
+
+    ModePassivity
+
+The passivity of one mode.
+
+- `mode`: the `Mode` of the ports, or `nothing` for a test without a symmetry.
+- `margin`: the smallest eigenvalue of the Hermitian part of the transfer block over all frequencies, or `-Inf` if a pole forbids passivity.
+- `frequency`: where the smallest value is, in radians for each unit of time, or for each step of a discrete model.
+- `is_passive`.
+
+### CausalPassivity
+
+The result of `passivity`, with one `ModePassivity` in `modes` for each mode.
+
+### is_passive
+
+True if the device never gives back more energy than it got.
+
+    is_passive(A; tolerance = 1e-12)
+
+True if `⟨x, A x⟩ ≥ 0` for every x. The argument is a real matrix, a `RotatingFrameOperator` (Theorem 20) or a
+`MemorylessPassivity`.
+
+### worst
+
+The mode with the smallest margin.
+
+### margin
+
+The resistance that can be taken away from every port without losing passivity, or the margin of a `StabilityMargin`.
+
+### StateSpaceModel
+
+    StateSpaceModel(A, B, C, D; is_discrete = false)
+
+The system `x' = A x + B u`, `y = C x + D u`. For a discrete model, x' is the next state.
+
+See `response`, `passivity`, `storage` and `discretized`.
+
+### response
+
+    response(model, frequency)
+
+The transfer matrix at a frequency, in radians for each unit of time or for each step.
+
+### discretized
+
+    discretized(model, rate)
+
+The discrete model with `s = rate · (z − 1) / (z + 1)`.
+
+This bilinear transform keeps passivity, the margin and the storage function. For steps of the time T, the rate is 2/T.
+
+### passivity
+
+    passivity(model, group = nothing; tolerance = 1e-9)
+
+Tests if a `StateSpaceModel` is passive, with one small test for each mode of a symmetry of the ports. The result is a
+`CausalPassivity`.
+
+The model is passive if and only if its transfer matrix is positive real. That includes lossless parts, whose poles are on the boundary of the
+stability region: these poles must be simple, and their residues must be positive semidefinite. They have no influence on the margin.
+
+`group` acts on the ports, and the transfer matrix must commute with it. `tolerance` is relative to the size of the transfer matrix.
+
+### storage
+
+    storage(model)
+
+The smallest matrix X for which `½ xᵀ X x` is a storage function: it never grows by more than the supplied `uᵀ y`.
+
+The Riccati equation is the one of a Kalman filter for the transposed system. The model must be real, strictly passive and stable.
+
+### ModeMargin
+
+    ModeMargin
+
+The stability of one mode.
+
+- `mode`: the `Mode`, or `nothing` for a test without a symmetry.
+- `margin`: the size of the smallest complex perturbation of the block that moves an eigenvalue to the boundary of the stability region. Zero if the
+  block is not stable.
+- `frequency`: the frequency at which it does.
+- `eigenvalue_margin`: the distance of the eigenvalues from the boundary, which is the margin of a normal block (Theorem 21). It is negative if the
+  block is not stable.
+
+### StabilityMargin
+
+    StabilityMargin(matrix, group = nothing; is_discrete = false, tolerance = 1e-9)
+
+The unbalance margin of any state matrix, computed for each mode of its symmetry.
+
+`x' = (A + Δ) x` is stable for every perturbation with `‖Δ‖₂ < margin(result)`, balanced or not. A complex Δ of this size exists that makes it
+unstable, see `smallest_perturbation`. For real perturbations the true margin can be larger. If A is normal, the result is the one of
+`BalancedStability`. If not, the distance of the eigenvalues from the boundary is too large.
+
+`group` must commute with A. Without it, the matrix is one block. For `is_discrete`, x' is the next state.
+
+### eigenvalue_margin
+
+The distance of the eigenvalues from the boundary of the stability region.
+
+### smallest_perturbation
+
+    smallest_perturbation(result::StabilityMargin)
+
+A complex matrix Δ with `‖Δ‖₂ = margin(result)` for which A + Δ has an eigenvalue on the boundary.
 
 ## src/symmetry/commutant.jl
 
@@ -78,6 +193,10 @@ The number of free real parameters of an operator of the class.
 
 The dimension D of the space on which a `SymmetryGroup` acts.
 
+    dimension(modes::ModeDecomposition)
+
+The dimension of the operator class, Σ m² dim 𝔻.
+
 ### is_member
 
     is_member(class, A; tolerance = 1e-10)
@@ -98,7 +217,10 @@ Cyclic shifts and quarter turns: one complex piece for each sequence.
 
 ### cyclic_with_quarter_turn_and_conjugation_decomposition
 
-Cyclic shifts, quarter turns and conjugation: one piece of real type for each sequence.
+    cyclic_with_quarter_turn_and_conjugation_decomposition(n)
+
+Cyclic shifts, quarter turns and conjugation. The operators are the real circulant matrices. The conjugation maps the sequence k to n − k, so these
+two are one piece of complex type. The zero sequence and, for even n, the alternating sequence are of real type.
 
 ### special_orthogonal_decomposition
 
@@ -140,6 +262,8 @@ The orthogonal projector on the eigenspace of an eigenvalue (`:one`, `:minus_one
 ### multiplicity
 
 The multiplicity of an eigenvalue.
+
+The number m of copies of the irreducible piece.
 
 ### multiplicities
 
@@ -450,6 +574,12 @@ The rotations of ℝ²ᵐ in the m coordinate planes `(e₂ₚ₋₁, e₂ₚ)`,
 
 The group of all products of two symmetries of the same space that commute with each other. The average is the average of the averages.
 
+### PermutationGroup
+
+    PermutationGroup(n)
+
+All permutations of the coordinates of ℝⁿ. For n ≥ 2, only the matrices `a I + b 1 1ᵀ` commute with them. Alias: `phase_permutations(n)`.
+
 ### LiftedChannelGroup
 
     LiftedChannelGroup(channel_group, T)
@@ -480,7 +610,8 @@ Cyclic shifts and quarter turns: balanced circuits, with one complex gain for ea
 
     cyclic_phase_shift_with_quarter_turn_and_conjugation(n)
 
-Cyclic shifts, quarter turns and conjugation: one real gain for each sequence (dimension n). It is built from the powers of J instead of
+Cyclic shifts, quarter turns and conjugation: the real circulant matrices, with conjugate gains for the sequences k and n − k (dimension n). It is
+built from the powers of J instead of
 all `exp(φJ)`, which have the same average.
 
 ### special_orthogonal
@@ -490,6 +621,20 @@ Alias of `RotationGroup`.
 ### tops_torus
 
 Alias of `TorusGroup`.
+
+### phase_permutations
+
+All permutations of n phases: devices that treat every pair of phases in the same way.
+
+### dual_three_phase
+
+    dual_three_phase(reciprocal = false)
+
+Two three-phase windings a₁b₁c₁ and a₂b₂c₂ whose axes are 30° apart, on the six phase quantities.
+
+A turn by 30° maps a₁ to a₂, and a₂ to −c₁, because the axis at 60° is opposite to the one at 240°. The group has 12 elements and three planes: one
+for the fundamental and the harmonics 12k ± 1, one for the harmonics 12k ± 5, and one for the zero sequences and the harmonics 12k ± 3. With
+`reciprocal` the group also has the reflection that keeps the axis of a₁.
 
 ### time_shift
 
@@ -536,7 +681,7 @@ A step of the ladder on phasors ℝ²ⁿ: a symmetry group and the predicted dim
 
 ### cyclic_rungs
 
-The steps with cyclic shifts, from one real gain for each sequence (dimension n) to all complex linear maps (2n²).
+The steps with cyclic shifts, from the real circulant matrices (dimension n) to all complex linear maps (2n²).
 
 ### dihedral_rungs
 
@@ -577,6 +722,114 @@ The filter of the model that is nearest to an operator.
 ### random_filter
 
 A random filter of the model: `random_filter([rng], model)`.
+
+## src/symmetry/modes.jl
+
+The decomposition of a space into the modes of any symmetry group, computed numerically (Theorem 1).
+
+### Mode
+
+    Mode
+
+All copies of one irreducible piece, from a `ModeDecomposition`.
+
+- `type`: the numbers that commute with the group on one piece, an `IrreducibleType`.
+- `basis`: `basis[:, a, i]` is the vector i of the copy a. The vectors are orthonormal, and the group acts on i in the same way for every a. For
+  complex and quaternion modes the vectors i come in groups `v, Iv` or `v, Iv, Jv, Kv`.
+
+See `multiplicity`, `irrep_dimension`, `block_size`, `repetitions`, `block`, `mode_operator`,
+`mode_coordinates` and `projector`.
+
+### irrep_dimension
+
+The real dimension of the irreducible piece.
+
+### block_size
+
+The number of rows of `block`: m, or 2m for a quaternion mode.
+
+### repetitions
+
+How often an operator of the class repeats its block.
+
+### component
+
+The mode as a term of Theorem 1, an `IsotypicComponent`.
+
+### analysis
+
+    analysis(mode)
+
+The matrices Uᵢ of the coordinates `zᵢ = Uᵢ x`, one for each repetition.
+
+An operator of the class maps every zᵢ to `B zᵢ` with the same block B. The coordinates are real for a real mode and complex otherwise.
+
+### mode_coordinates
+
+The coordinates of a vector in a mode, one column for each repetition.
+
+### mode_vector
+
+The part of a vector in a mode, from its `mode_coordinates`.
+
+### block
+
+    block(mode, matrix)
+
+The transfer block of the nearest operator of the class. It is real, complex, or complex with 2 × 2 quaternion parts.
+
+### coefficients
+
+The matrix over ℝ, ℂ or ℍ of the nearest operator of the class. The last index counts the parts 1, i, j and k.
+
+### block_of
+
+The transfer block with the given matrix over ℝ, ℂ or ℍ, the inverse of `coefficients`.
+
+### mode_operator
+
+    mode_operator(mode, block)
+    mode_operator(modes::ModeDecomposition, blocks)
+
+The operator on the whole space with this block, and zero on the other modes. The second form takes one block for each mode.
+
+### projector
+
+The orthogonal projection onto the mode.
+
+### real_bases
+
+The real basis of each repetition. Operators of the class map its span to itself, and no smaller subspace exists.
+
+### ModeDecomposition
+
+    ModeDecomposition(group)
+
+The modes of a symmetry group, as a list of `Mode`.
+
+It works for every `SymmetryGroup`, also for your own `FiniteMatrixGroup`. The order of the modes depends only on the group: small
+pieces first, and pieces on which the generators have large traces first. The bases inside a mode are not unique.
+
+```jldoctest
+julia> using NuGA.Symmetry
+
+julia> [(Int(m.type), irrep_dimension(m), multiplicity(m)) for m in ModeDecomposition(cyclic_channel_shift(3))]
+2-element Vector{Tuple{Int64, Int64, Int64}}:
+ (1, 1, 1)
+ (2, 2, 1)
+```
+
+### components
+
+The terms of Theorem 1, for `schur_prediction`.
+
+### blocks
+
+The transfer `block` of each mode, for the nearest operator of the class.
+
+### defect
+
+The largest entry of a matrix minus its nearest operator of the class, relative to the largest entry of the matrix.
 
 ## src/symmetry/operators.jl
 
@@ -804,13 +1057,6 @@ The symmetric part `½(A + Aᵀ)`.
 ### min_symmetric_eigenvalue
 
 The passivity margin: the smallest eigenvalue of the symmetric part. It is negative if A is not passive.
-
-### is_passive
-
-    is_passive(A; tolerance = 1e-12)
-
-True if `⟨x, A x⟩ ≥ 0` for every x. The argument is a real matrix, a `RotatingFrameOperator` (Theorem 20) or a
-`MemorylessPassivity`.
 
 ### gain
 

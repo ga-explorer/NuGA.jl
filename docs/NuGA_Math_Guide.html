@@ -3279,13 +3279,959 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect1">
-<h2 id="sec-validation">10. Validation: invariants that serve as tests</h2>
+<h2 id="geometric_calculus">10. Geometric calculus</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>This section gives the derivative rules of the modules <code>NuGA.Calculus</code> and <code>NuGA.Estimation</code>. The first part covers functions of multivectors, and follows Hestenes and Sobczyk (chapter 2) and Hitzer. The second part covers the factored blades, bivectors and similitudes of the previous sections, for which no array of \(2^n\) numbers is needed. The last part uses these rules for geodesics, moving objects of CGA and PGA, fits to measured data, and curved surfaces.</p>
+</div>
+<div class="paragraph">
+<p>All derivatives are exact up to rounding. There is no step size: each operation has its own rule, and the rules are applied together with the operation (forward-mode differentiation). The complex step and finite differences appear only in the validations.</p>
+</div>
+<div class="sect2">
+<h3 id="sec-multivector-derivative">10.1. The multivector derivative</h3>
+<div class="paragraph">
+<p>Let \(F(X)\) be a function of a multivector in the algebra of a non-degenerate metric. Its <strong>differential</strong> in the direction \(A\) is</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[\underline{F}(A)=A*\partial_X F(X)=\frac{d}{dt}F(X+tA)\Big|_{t=0}.\]
+</div>
+</div>
+<div class="paragraph">
+<p>The differential is linear in \(A\), and it exists in every metric. Let \(a_J\) be the basis blades of a frame, and \(a^J\) the reciprocal blades with \(a^J*a_K=\delta^J_K\), where \(X*Y=\langle XY\rangle\) is the scalar product. The <strong>multivector derivative</strong> and the <strong>adjoint</strong> are</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[\partial_X F(X)=\sum_J a^J\,(a_J*\partial_X)F(X),\qquad \overline{F}(B)=\sum_J a^J\,\langle \underline{F}(a_J)\,B\rangle,\qquad \overline{F}(B)*A=B*\underline{F}(A).\]
+</div>
+</div>
+<div class="paragraph">
+<p>They do not depend on the frame. If the variable has only some grades, the sum runs over the blades of these grades. For a vector variable \(x\), the derivative splits into the divergence and the curl, \(\partial F=\partial\cdot F+\partial\wedge F\), and \(\partial^2\) is the Laplacian. Some values that serve as tests, in dimension \(n\):</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[\partial_X X=2^n,\qquad \partial_X\langle XA\rangle=A,\qquad \partial_x\cdot x=n,\qquad \partial_x\,x^2=2x,\qquad \partial\wedge(\partial\varphi)=0.\]
+</div>
+</div>
+<div class="paragraph">
+<p>The reciprocal blades need the inverse of the metric. In a degenerate metric, such as that of projective geometric algebra, the derivative does not exist and an error is raised, unless the Euclidean pairing of the coefficients is requested. For a metric that is dense and nearly degenerate, the reciprocal vectors of the coordinate frame are nearly parallel, and their outer products lose digits. The sums then use the eigenvectors of the metric as the frame, for which this loss does not occur.</p>
+</div>
+<div class="paragraph">
+<p><strong>Simplicial derivative.</strong> For a function \(L(a_1,\ldots,a_r)\) of \(r\) vectors, \(\partial_{(r)}L=\tfrac{1}{r!}\,\partial_{a_r}\wedge \cdots \wedge \partial_{a_1}L\). For the outermorphism of a linear map \(f\), \(\partial_{(r)}\cdot(f(a_1)\wedge \cdots \wedge f(a_r))\) is the coefficient \(r\) of the characteristic polynomial.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-jets">10.2. Truncated polynomials</h3>
+<div class="paragraph">
+<p>A <strong>jet</strong> holds the value of a function and its scaled derivatives along a direction, \(X(t)=X_0+X_1\,t+\cdots+X_p\,t^p\), where \(X_k\) is the derivative of order \(k\) divided by \(k!\). For every bilinear product, and for the inverse,</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[(X\circ Y)_k=\sum_{i+j=k}X_i\circ Y_j,\qquad Y_k=-Y_0\sum_{i=1}^k X_i\,Y_{k-i}\quad\text{for } Y=X^{-1},\;Y_0=X_0^{-1}.\]
+</div>
+</div>
+<div class="paragraph">
+<p>The rule of the inverse needs one inverse only, also for high orders. The exponential is computed by scaling and squaring of the whole polynomial, so no assumption about \(X\,X_1=X_1\,X\) is needed. A mixed derivative \(A_1*\partial\cdots A_r*\partial F\) uses one nilpotent variable for each direction, \(t_i^2=0\). With several first-order variables, whose products are dropped, one evaluation gives the derivatives along many directions.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-rates">10.3. Rates of factored objects</h3>
+<div class="paragraph">
+<p>The derivative of a factored object is stored in factored form too.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 50%;">
+<col style="width: 25%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Object</th>
+<th class="tableblock halign-left valign-top">Derivative</th>
+<th class="tableblock halign-left valign-top">Parameters</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Vector \(x\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A vector</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(n\)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Bivector with coefficients \(C\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A skew matrix \(C'\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(n(n-1)/2\)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Blade \(A=w\,q_1\wedge \cdots \wedge q_k\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The relative rate \(\rho=w'/w\) of the weight, and an \(n\times k\) matrix \(N\) with \(Q^TN=0\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(k(n-k)+1\)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Similitude \(S=s\,R\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The relative rate \(\sigma=s'/s\) of the scale, and a skew matrix \(W\) (the angular velocity)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(n(n-1)/2+1\)</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>They stand for</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[A'=\rho\,A+w\sum_{j=1}^k q_1\wedge \cdots \wedge n_j\wedge \cdots \wedge q_k,\qquad S'=(\sigma\,I+W\,M)\,S .\]
+</div>
+</div>
+<div class="paragraph">
+<p>\(N\) is the horizontal tangent vector of the Grassmannian: a turn of the basis inside the subspace changes neither the span nor the weight, so it is left out. The metric matrix \(M\) is not inverted in \(W\,M\), so the similitudes of a degenerate metric need no special case. In that case \(W\) is not unique, but \(W\,M\) is.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-blade-rates">10.4. Derivative rules for blades</h3>
+<div class="paragraph">
+<p><strong>Blade from vectors.</strong> Let \(A=c\;a_1\wedge \cdots \wedge a_k\) with the columns \(a_j\) in the matrix \(F\), and let \(Q\) be the stored basis. With \(X=F'\,(Q^TF)^{-1}\),</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[N=(I-QQ^T)\,X,\qquad \rho=\frac{c'}{c}+\operatorname{tr}(Q^TX).\]
+</div>
+</div>
+<div class="paragraph">
+<p>For nearly dependent vectors \(Q^TF\) is nearly singular, and the weight \(w=c\det(Q^TF)\) has a large relative error. The code therefore uses \(X=F'\,\operatorname{adj}(Q^TF)\,c/w\) with the stored weight, which keeps \(w\,N\) and \(w\,\rho\) accurate. The outer product, images under linear maps, and all projections of blades reduce to this rule.</p>
+</div>
+<div class="paragraph">
+<p><strong>Scalar product.</strong> With \(K=Q_A^TMQ_B\), the scalar product of two blades of grade \(k\) is \(\pm w_Aw_B\det K\), and \((\det K)'=\operatorname{tr}(\operatorname{adj}(K)\,K')\). The adjugate exists for a singular \(K\) too, so the derivative is correct at \(A*B=0\).</p>
+</div>
+<div class="paragraph">
+<p><strong>Contraction.</strong> Let \(k_A\le k_B\) and let \(K=Q_A^TMQ_B\) have full row rank, with the pseudo-inverse \(K^+\). The basis of \(A\rfloor B\) is \(Q=Q_BY\), where the columns of \(Y\) span the null space of \(K\). Then</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[N=N_BY-Q_B\,K^+K'\,Y,\qquad \rho=\rho_A+\rho_B+\operatorname{tr}(K^+K').\]
+</div>
+</div>
+<div class="paragraph">
+<p><strong>Dual.</strong> If \(V\) is an orthonormal basis of the Euclidean complement of \(Q\), its rate is \(-Q\,N^TV\), and the weight keeps its relative rate. The metric dual applies this rule to the image \(M\,Q\).</p>
+</div>
+<div class="paragraph">
+<p><strong>Projection.</strong> Let \(U\) be an orthonormal basis of the image \(M\,Q\). The projection of \(x\) on a blade without null directions is \(P\,x=Q\,(U^TQ)^{-1}U^Tx\). With the coefficients \(c=(U^TQ)^{-1}U^Tx\) and \(y=Q\,c\),</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[y'=N\,c+Q\,(U^TQ)^{-1}\bigl(N_U^T(x-y)+U^T(x'-N\,c)\bigr).\]
+</div>
+</div>
+<div class="paragraph">
+<p>The condition number of \(U^TQ\) is smaller than that of the Gram matrix \(Q^TMQ\). For a blade with null directions the pseudo-inverse of the Gram matrix is used, and the derivative exists only along directions in which the number of null directions stays the same.</p>
+</div>
+<div class="paragraph">
+<p><strong>Join and meet.</strong> With the orthogonal projections \(P_A\) and \(P_B\) on the spans, the join has the rate of the span of \([Q_A\;Q_B\)], and the meet is the complement of the join of the complements. Both exist only where the dimension of the result stays the same, and an error is raised otherwise.</p>
+</div>
+<div class="paragraph">
+<p><strong>Principal angles.</strong> If \(u\) and \(v\) are the singular vectors of \(Q_A^TQ_B\) for a single angle \(\theta\), and \(a=Q_Au\), \(b=Q_Bv\), then \(\sin\theta\;\theta'=-(N_Au)^Tb-a^T(N_Bv)\). The code divides by the length of the rejection of \(a\) from \(B\) and not by \(\sin(\arccos)\), which keeps small angles accurate. Equal angles have no derivative as single functions.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-versor-rates">10.5. Derivative rules for bivectors and similitudes</h3>
+<div class="paragraph">
+<p><strong>Exponential.</strong> Let \(L=C\,M\) be the generator of a bivector and \(R=\exp L\). The rate of \(R\) along \(C'\) is \(R'=W\,M\,R\) with</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[W=\int_0^1 e^{\tau L}\,C'\,e^{\tau L^T}\,d\tau=\sum_{k\ge0}\frac{T_k}{(k+1)!},\qquad T_0=C',\quad T_{k+1}=L\,T_k+T_kL^T .\]
+</div>
+</div>
+<div class="paragraph">
+<p>Every term is skew-symmetric. The series is applied to \(L/2^m\) with norm at most \(1/2\), followed by \(m\) doublings \(W(2h)=W(h)+e^{hL}\,W(h)\,e^{hL^T}\). No inverse of \(M\) and no eigenvectors are needed, so equal angles and null planes are no special cases.</p>
+</div>
+<div class="paragraph">
+<p><strong>Logarithm.</strong> The steps are reversed: \(m\) equations \(W(h)+e^{hL}\,W(h)\,e^{hL^T}=W(2h)\) are solved in the Schur basis of \(L\), and the series is inverted with the Bernoulli numbers. An equation is singular exactly when \(R\) has the eigenvalue −1. At such a half turn the logarithm jumps, and an error is raised.</p>
+</div>
+<div class="paragraph">
+<p><strong>Reflections.</strong> The reflection \(H(x)=I-f\,x\,m^T\) with \(m=M\,x\) and \(f=2/(x^Tm)\) has the velocity \(W_x=f\,(x'x^T-x\,x'^T)\). For a product \(H(x)\,S\) the velocities add as \(W=W_x+H\,W_S\,H^T\). Since \(m^TW_Sm=0\) for a skew matrix,</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[H\,W_S\,H^T=W_S+f\,(x\,a^T-a\,x^T),\qquad a=W_S\,m .\]
+</div>
+</div>
+<div class="paragraph">
+<p>No term has the factor \(f^2\), which would lose digits for a normal that is nearly null. The normals are therefore processed from the last one to the first.</p>
+</div>
+<div class="paragraph">
+<p><strong>Composition and maps.</strong> The remaining rules follow from the product rule:</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[\begin{aligned}
+S_1S_2:&amp;\quad \sigma=\sigma_1+\sigma_2,\quad W=W_1+R_1W_2R_1^T, &amp;\qquad S^{-1}:&amp;\quad -\sigma,\quad -R^{-1}\,W\,R^{-T},\\
+S\,x:&amp;\quad (\sigma\,I+W\,M)\,S\,x+S\,x', &amp;\qquad R\,C\,R^T:&amp;\quad W\,M\,C_R+C_R\,(W\,M)^T+R\,C'R^T .
+\end{aligned}\]
+</div>
+</div>
+<div class="paragraph">
+<p>Here \(C_R=R\,C\,R^T\). A blade is mapped through its columns with the rule for blades from vectors.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-calculus-fields">10.6. Gradients, fields and second derivatives</h3>
+<div class="paragraph">
+<p>The <strong>gradient</strong> of a real function \(\varphi(x)\) is the vector \(g\) with \(\langle g,a\rangle_M=\underline{\varphi}(a)\) for all \(a\), so \(g=M^{-1}\nabla\varphi\) in coordinates. The gradient with respect to a blade or a similitude is a rate, for the inner product \(\rho_1\rho_2+\operatorname{tr}(N_1^TN_2)\) or \(\sigma_1\sigma_2+\tfrac12\operatorname{tr}(W_1^TW_2)\). For a vector field \(F\) with the Jacobian matrix \(J\), \(\partial\cdot F=\operatorname{tr}J\) in every metric, and the curl is the bivector with the coefficients \(M^{-1}J^T-J\,M^{-1}\).</p>
+</div>
+<div class="paragraph">
+<p><strong>Second derivatives.</strong> For multivectors they are exact. For factored objects, the exact first derivative is evaluated along a curve: for a blade the geodesic of the Grassmannian in the direction \(N\) with the weight \(w\,e^{\rho t}\), and for a similitude \(S(t)=e^{\sigma t}\exp(tWM)\,S\). Then central differences with Richardson extrapolation give the derivative of the result, with an error estimate. About 10 digits are correct. The same extrapolation is available for functions that do not accept the types of the calculus, applied to their values.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-geodesics">10.7. Geodesics of subspaces</h3>
+<div class="paragraph">
+<p>The subspaces of dimension \(k\) form the Grassmannian. For a positive definite metric it is a curved space with a distance, and its shortest paths are rotations of the blade. The direction of a path at the blade \(A\) is a bivector that is <strong>tangent</strong> at \(A\): each of its planes has one vector in \(A\) and one vector orthogonal to \(A\). In coordinates with \(M=I\), let \(Q\) be the orthonormal basis of \(A\) and \(P=QQ^T\). A tangent bivector has the matrix</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[W=H\,Q^T-Q\,H^T,\qquad Q^TH=0,\qquad \text{tangent part of any } C:\quad (I-P)\,C\,P+P\,C\,(I-P).\]
+</div>
+</div>
+<div class="paragraph">
+<p><strong>Exponential and logarithm.</strong> The geodesic is \(A(t)=e^{tW}A\,e^{-tW}\). The logarithm is the tangent bivector \(W\) that turns \(A\) to a given blade \(B\). With the singular value decomposition \(Q_A^TQ_B=U\cos(\Theta)\,V^T\),</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[H=\bigl(Q_BV-Q_AU\cos\Theta\bigr)\,(\sin\Theta)^{-1}\,\Theta\;U^T .\]
+</div>
+</div>
+<div class="paragraph">
+<p>The diagonal of \(\Theta\) has the principal angles, computed from both the sines and the cosines. The product of the reflections in both subspaces is \(e^{2W}=(2P_B-I)(2P_A-I)\), which the validations use as an independent definition. At a right angle the shortest path is not unique, and an error is raised.</p>
+</div>
+<div class="paragraph">
+<p><strong>Derivative of the logarithm.</strong> Move \(A\) and \(B\) with the rates \(N_A\) and \(N_B\). The rotation with the velocity \(N_AQ^T-QN_A^T\) accounts for the motion of \(A\), and the logarithm turns with it. The rest of the motion of \(B\) is turned back along the geodesic to \(A\), which gives a matrix \(X\). The rate of \(H\) solves the equation of Jacobi fields. In the singular vectors of \(H\), with the angles \(\theta_i\), the symmetric and the antisymmetric part of \(X\) are multiplied separately:</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[\frac{X_{ij}+X_{ji}}2\;\longrightarrow\;\cdot\,\frac{\theta_i-\theta_j}{\sin(\theta_i-\theta_j)},\qquad
+\frac{X_{ij}-X_{ji}}2\;\longrightarrow\;\cdot\,\frac{\theta_i+\theta_j}{\sin(\theta_i+\theta_j)},\qquad
+X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
+</div>
+</div>
+<div class="paragraph">
+<p>No difference of angles is a divisor, so equal angles need no special case.</p>
+</div>
+<div class="paragraph">
+<p><strong>Transport and curvature.</strong> Parallel transport along the geodesic is the rotation \(V\mapsto e^{W}V\,e^{-W}\) of a tangent bivector. For two tangent bivectors with \(|X|^2=\tfrac12\operatorname{tr}(X^TX)\) the sectional curvature is</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[K(X,Y)=\frac{|XY-YX|^2}{|X|^2|Y|^2-(X\cdot Y)^2},\qquad 0\le K\le 2 .\]
+</div>
+</div>
+<div class="paragraph">
+<p>For lines \(K=1\), as on a sphere of radius 1.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-sensitivity">10.8. Sensitivity of the exponential and the logarithm</h3>
+<div class="paragraph">
+<p>Let \(L_B(C')\) be the derivative of \(\exp B\) along \(C'\). Its <strong>adjoint</strong> \(L_B^*\) satisfies \(\langle Y,L_B(C')\rangle=\langle L_B^*(Y),C'\rangle\) for the sum \(\langle\cdot,\cdot\rangle\) of the products of the entries. From the integral for \(W\) in <a href="#sec-versor-rates">Derivative rules for bivectors and similitudes</a>,</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[L_B^*(Y)=\int_0^1 e^{\tau L^T}\,\operatorname{skew}\bigl(Y\,(MR)^T\bigr)\,e^{\tau L}\,d\tau ,\qquad \operatorname{skew}(Z)=\tfrac12(Z-Z^T).\]
+</div>
+</div>
+<div class="paragraph">
+<p>This is the rule of the forward derivative with \(L^T\) in place of \(L\), so the same code computes it. The adjoint of the logarithm solves the same equations in reverse order.</p>
+</div>
+<div class="paragraph">
+<p>The relative condition number of the exponential is \(\kappa=\|L_B\|\,\|C\|\,/\,\|\exp B\|\), in the Frobenius norm. The largest singular value \(\|L_B\|\) comes from the power iteration with \(L_B^*L_B\), which needs a few products and not the matrix with \(n(n-1)/2\) columns. The estimate is a lower bound. The iteration stops when the value changes by less than \(10^{-4}\) of its size.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-geometry-rates">10.9. Rates of geometric objects and moving bodies</h3>
+<div class="paragraph">
+<p>An element of CGA or PGA is an image of simple data: centre, attitude, radius, weight. The general rule for blades from vectors would give correct rates. However, the vectors that span an object far from the origin are nearly parallel, and in a test with a centre at the distance 100 this rule lost two more digits than the encoder itself. The library therefore describes every change of an object as a <strong>velocity field</strong> of the space,</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[v(x)=a+\Omega\,x+\lambda\,x+2(x\cdot b)\,x-x^2\,b ,\]
+</div>
+</div>
+<div class="paragraph">
+<p>with a translation \(a\), a rotation \(\Omega\), a scaling \(\lambda\) and a transversion \(b\). Each part belongs to one bivector of the model. The rate of the element is the image of the element under that bivector, applied to the orthonormal basis that the library stores.</p>
+</div>
+<div class="paragraph">
+<p><strong>Motors.</strong> Let the motor \(V(t)\) move the point \(X\) to \(x=R\,X+c\). The velocity in the fixed frame is \(v(x)=a+\Omega\,x\) with \(\Omega=R'R^T\) and \(a=c'-\Omega\,c\). In the frame of the body it is \(\Omega_b=R^T\Omega R\) and \(a_b=R^Tc'\). In three dimensions \(\Omega\,x=\omega\times x\), and the motion is a screw:</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[\text{point of the axis nearest to the origin: } \frac{\omega\times a}{|\omega|^2},\qquad \text{pitch: } \frac{\omega\cdot a}{|\omega|^2}.\]
+</div>
+</div>
+<div class="paragraph">
+<p>PGA and both CGA models give the same velocities to rounding.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-fits">10.10. Fits with derivatives</h3>
+<div class="paragraph">
+<p><strong>Transformations.</strong> The unknown is a versor \(S\), and the residuals \(r(S)\) are Euclidean numbers: coordinates of differences, distances from a plane, or differences of unit directions. The Levenberg-Marquardt method solves</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[\bigl(J^TJ+\mu\,D\bigr)\,\delta=-J^Tr,\qquad S\;\leftarrow\;\exp(B(\delta))\,S,\]
+</div>
+</div>
+<div class="paragraph">
+<p>where \(B(\delta)\) is a bivector of the chosen group, with one number for each degree of freedom, and \(D\) is a positive diagonal matrix. The result of each step is a versor, so no correction is needed afterwards. The iteration stops when the matrix \(J\) can explain only a very small part of the residuals.</p>
+</div>
+<div class="paragraph">
+<p>For pairs of points the best translation, rotation, rigid motion or similarity is known in closed form. With the weighted means \(\bar x,\bar y\) and \(\sum_i w_i(y_i-\bar y)(x_i-\bar x)^T=U\Sigma V^T\),</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[R=U\,\operatorname{diag}(1,\ldots,1,\det(UV^T))\,V^T,\qquad s=\frac{\operatorname{tr}(R^TU\Sigma V^T)}{\sum_i w_i|x_i-\bar x|^2},\qquad c=\bar y-s\,R\,\bar x .\]
+</div>
+</div>
+<div class="paragraph">
+<p>It serves as the result, or as the start for other fits. A conformal map starts from the linear equations \(Y_i\wedge(T X_i)=0\) for the matrix \(T\) in null coordinates. A fit of points to planes has no such start, so it runs from several rotations of a fixed set and returns the best result. This makes a wrong local minimum rare but not impossible.</p>
+</div>
+<div class="paragraph">
+<p><strong>Subspaces and flats.</strong> The best subspace of dimension \(k\) for the rows of a matrix \(A\) is spanned by the first \(k\) right singular vectors \(V_1\). Let \(V_2\) be the others. Then</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[N=V_2\,Z,\qquad Z_{ij}=\frac{\bigl(V_2^T(A'^TA+A^TA')V_1\bigr)_{ij}}{\sigma_j^2-\sigma_{k+i}^2}.\]
+</div>
+</div>
+<div class="paragraph">
+<p>Only differences between a kept and a discarded singular value are divisors. Equal values inside one part cause no problem, although the single vectors have no derivative there. A flat is the same problem for the points minus their mean.</p>
+</div>
+<div class="paragraph">
+<p><strong>Rounds.</strong> The best sphere minimises \(\sum_i w_i(|x_i-c|-\varrho)^2\). At the minimum the gradient \(g(c,\varrho;x)\) is zero, so the rates follow from the implicit function theorem: \((c',\varrho')=-(\partial g/\partial(c,\varrho))^{-1}\,(\partial g/\partial x)\,x'\).</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-manifolds">10.11. Curved surfaces</h3>
+<div class="paragraph">
+<p>This part follows Hestenes and Sobczyk, chapters 4 and 5. A surface of dimension \(m\) is a set of vectors in a space with any metric. At each point the tangent vectors span the unit blade \(I\), and \(P(a)=(a\rfloor I)\,I^{-1}\) is the projection onto the tangent space. The tangent space must not be degenerate.</p>
+</div>
+<div class="paragraph">
+<p><strong>Two descriptions.</strong> For a parametrisation \(x(u_1,\ldots,u_m)\), the tangent vectors are \(x_i=\partial x/\partial u_i\), and the second derivatives \(x_{ij}\) split into a tangent and a normal part. For equations \(f_c(x)=\text{const}\), the tangent vectors are orthogonal to the gradients \(n_c\). A curve in the surface keeps \(f_c\) constant, and a second derivative along it gives the normal part. With \(g_{ij}=x_i\cdot x_j\) and \(G_{cd}=n_c\cdot n_d\),</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[x_{ij}=\sum_k\Gamma^k_{ij}\,x_k+I\!I_{ij},\qquad I\!I_{ij}=-\sum_{c,d}(G^{-1})_{cd}\;\partial^2\!f_c(x_i,x_j)\;n_d .\]
+</div>
+</div>
+<div class="paragraph">
+<p><strong>Shape.</strong> The <strong>second fundamental form</strong> \(I\!I(a,b)\) is the normal part of the derivative along \(a\) of a tangent field with the value \(b\). The <strong>shape bivector</strong> \(S(a)=I^{-1}\,(a\cdot\partial)I\) is the angular velocity of the tangent space, and \(I\!I(a,b)=b\cdot S(a)\). For a normal vector \(N\), the shape operator \(a\mapsto-P\bigl((a\cdot\partial)N\bigr)\) has the inner products \(N\cdot I\!I(a,b)\). Its eigenvalues are the principal curvatures. The mean curvature vector is \(\tfrac1m\sum g^{ij}I\!I_{ij}\). For the outward normal of a sphere the principal curvatures are negative.</p>
+</div>
+<div class="paragraph">
+<p><strong>Curvature.</strong> The equation of Gauss gives the inner curvature from the shape:</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[K(a,b)=\frac{I\!I(a,a)\cdot I\!I(b,b)-I\!I(a,b)^2}{a^2b^2-(a\cdot b)^2},\qquad
+\operatorname{Ric}(a,b)=\sum_{i,j}g^{ij}\bigl(I\!I(a,b)\cdot I\!I_{ij}-I\!I(a,x_i)\cdot I\!I(b,x_j)\bigr).\]
+</div>
+</div>
+<div class="paragraph">
+<p>The scalar curvature is the trace of \(\operatorname{Ric}\). A sphere of radius \(r\) has \(K=1/r^2\), and the hyperboloid \(x^2=-1\) in Minkowski space has \(K=-1\).</p>
+</div>
+<div class="paragraph">
+<p><strong>Fields.</strong> The vector derivative on the surface is \(\partial F=\sum_i x^i\,\partial_iF\) with the reciprocal vectors \(x^i\), and \(\nabla F=P(\partial F)\) is the covariant derivative. It splits into the divergence \(\nabla\cdot F\) and the curl \(\nabla\wedge F\). The Laplacian is</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[\nabla\cdot\nabla F=P\sum_{i,j}g^{ij}\Bigl(\partial_i\bigl(P(\partial_jF)\bigr)-\sum_k\Gamma^k_{ij}\,\partial_kF\Bigr),\]
+</div>
+</div>
+<div class="paragraph">
+<p>where the derivative of \(P\) follows from the shape. For a real function this is the Laplace-Beltrami operator. All derivatives come from jets with two nilpotent variables, so there is no step size.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-calculus-accuracy">10.12. Accuracy</h3>
+<div class="paragraph">
+<p>The errors are measured relative to \(\kappa\,\varepsilon\), where \(\kappa\) is the condition number of the derivative for small changes of the operands. For every operation, in Euclidean, Minkowski, degenerate, Witt and dense metrics, the 95th percentile of the error is at most \(10\,\kappa\,\varepsilon\), also for nearly dependent vectors, nearly null vectors, nearly equal angles and scales from \(10^{-3}\) to \(10^3\). The references are computed with 60 digits by a program that has no derivative rules. The C# library is checked in the same way with a reference in 128-bit arithmetic that does have such rules, and the two libraries agree to \(10^{-10}\) on the same data.</p>
+</div>
+<div class="paragraph">
+<p>The rates of geometric objects, the geodesics, the adjoint derivatives, the fits and the curvatures are checked in the same way, with elementary formulas as references. In this check \(\kappa\) also contains small changes of the numbers that the library stores between two operations. So it is large for an object far from the origin, because its conformal coordinates grow with the square of the distance.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="sec-filtering">11. Kalman Filters</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A Kalman filter keeps an estimate of a state and the covariance of its error. It changes both in steps of time and with each measurement. In this library the state can be a vector, a versor, a subspace with its velocity, a circle, or several of them together. This chapter explains how each part is a known operation of geometric algebra: the covariance belongs to a bivector, the update is a projection, a step in time is a composition of versors, and the covariance itself is a blade.</p>
+</div>
+<div class="sect2">
+<h3 id="sec-uncertain">11.1. Uncertain objects</h3>
+<div class="paragraph">
+<p><strong>Changes.</strong> Every state \(X\) has coordinates \(\delta\) for small changes. For a vector the new state is \(x+\delta\). For a versor it is</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[X\,\exp\Bigl(\sum_k\delta_kG_k\Bigr)\quad\text{(body side)}\qquad\text{or}\qquad\exp\Bigl(\sum_k\delta_kG_k\Bigr)\,X\quad\text{(world side)},\]
+</div>
+</div>
+<div class="paragraph">
+<p>where the bivectors \(G_k\) are a basis of the group: six for the rigid motions of three dimensions. For a subspace, \(\delta\) are the coordinates of a tangent bivector (<a href="#sec-geodesics">Geodesics of subspaces</a>), and the new subspace is the end of the geodesic. An uncertain object is a mean \(\hat X\) together with a covariance \(P\) of \(\delta\). So an uncertain motor is always a motor. No correction such as a new normalisation is ever needed.</p>
+</div>
+<div class="paragraph">
+<p><strong>Square roots.</strong> The covariance is stored as \(P=SS^T\) with a matrix \(S\), and with a matrix \(D\) of directions about which nothing is known:</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[\delta=S\,u+D\,c ,\]
+</div>
+</div>
+<div class="paragraph">
+<p>where the numbers \(u\) are independent with the variance 1 and the numbers \(c\) are completely unknown. Zero columns of \(S\) stand for exact directions. So exact and unknown states need no very small or very large numbers.</p>
+</div>
+<div class="paragraph">
+<p><strong>Moving a covariance.</strong> When the mean moves by \(\delta_0\), the same uncertain object has another set of coordinates \(\varepsilon\), with \(\exp(\delta_0+\delta)=\exp(\delta_0)\exp(J\delta)\) to first order. For a versor and the body side,</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[J=\varphi(-L),\qquad \varphi(A)=\frac{e^A-1}{A},\qquad L=\text{the matrix of }B\mapsto[\delta_0,B].\]
+</div>
+</div>
+<div class="paragraph">
+<p>This is the integral \(W\) of <a href="#sec-versor-rates">Derivative rules for bivectors and similitudes</a> in another frame. The change between the two sides is exact: \(\delta_{\text{world}}\) is the image \(\hat X\,\delta_{\text{body}}\,\hat X^{-1}\). For a subspace the matrix follows from the eigenvalues of the curvature along the geodesic.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-filter-update">11.2. The update is a projection</h3>
+<div class="paragraph">
+<p><strong>The linear case.</strong> Let \(z=Hx+v\), where \(v\) has the covariance \(R=EE^T\). Take a Euclidean space with one basis vector for each independent random number, those of the state and those of the noise. Every random number with mean zero is a vector in this space, and the covariance of two of them is their inner product. The error of \(x_i\) is the vector \(s_i\), the \(i\)-th row of \((S\;0)\), and the error of the prediction of \(z_j\) is the vector \(m_j\), the \(j\)-th row of \((HS\;E)\). The <strong>measurement blade</strong> is \(M=m_1\wedge\cdots\wedge m_m\). Then</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[y=\sum_j(z-H\hat x)_j\,m^j,\qquad \hat x_i^+=\hat x_i+s_i\cdot y,\qquad P^+_{ij}=s_i^\perp\cdot s_j^\perp,\]
+</div>
+</div>
+<div class="paragraph">
+<p>where \(m^j\) are the reciprocal vectors in the span of \(M\), and \(s^\perp=s-(s\rfloor M)\,M^{-1}\) is the rejection of \(s\) from \(M\). So a measurement removes the part of each error that lies in the measurement blade. The logarithm of the density of the measurement is</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[-\tfrac12\bigl(y^2+m\log 2\pi\bigr)-\log|M| .\]
+</div>
+</div>
+<div class="paragraph">
+<p>The square \(y^2\) is the normalised innovation squared, and the weight \(|M|\) is the square root of the determinant of its covariance. <code>update_as_blade</code> returns these objects.</p>
+</div>
+<div class="paragraph">
+<p><strong>Reflections.</strong> The program does not form \(P\). Reflections turn the space until the vectors \(m_j\) use only the first basis vectors. The other components of the state vectors are then the rows of the new \(S\). Nothing is subtracted, so the covariance cannot get a negative eigenvalue. The common formula \(P-PH^T(HPH^T+R)^{-1}HP\) squares the numbers first. For two nearly equal, very precise measurements it lost all but two digits in a test, and the reflections kept nine.</p>
+</div>
+<div class="paragraph">
+<p><strong>Unknown directions.</strong> If \(HD\ne0\), the measurement determines some of the numbers \(c\). A singular value decomposition of \(HD\) separates the combinations of \(z\) that do this from the others, and only the others can be compared with the prediction.</p>
+</div>
+<div class="paragraph">
+<p><strong>The smoother.</strong> The next state is an exact measurement of the present one, with the noise of the step as its error: \(x_{k+1}=Fx_k+w\). So the same operation, applied backwards in time, gives the estimates that use all measurements.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-filter-nonlinear">11.3. Large errors and curved states</h3>
+<div class="paragraph">
+<p>For a function \(z=h(X)+v\) the most probable state minimises</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[\bigl|S^{-1}\delta\bigr|^2+\bigl|E^{-1}\bigl(z-h(\hat X\exp\delta)\bigr)\bigr|^2 ,\]
+</div>
+</div>
+<div class="paragraph">
+<p>where unknown directions do not appear in the first term. The <strong>iterated</strong> update is the Gauss-Newton method for this sum. Each step is one linear update as in <a href="#sec-filter-update">The update is a projection</a> with the exact derivative of \(h\) at the present state, and so it also accepts singular \(S\) and \(E\). If a full step does not lower the sum, the library halves it. The <strong>single step</strong> is the first of these steps and is known as the extended Kalman filter.</p>
+</div>
+<div class="paragraph">
+<p>A measured pose or subspace \(Z\) has its own curved coordinates. Its residual is the logarithm of \(Z\) relative to the prediction, and its noise is moved to the prediction with the matrix \(J\) of <a href="#sec-uncertain">Uncertain objects</a>. Without this correction the covariance is too small for large residuals.</p>
+</div>
+<div class="paragraph">
+<p><strong>The invariant update.</strong> A measurement of known points from the body, \(z=X^{-1}(p)\), has a derivative by the world side error that does not depend on the estimate, and a point of the body seen from the world has one by the body side error. The invariant filter uses this. After an exact move of the covariance both sides are only two sets of coordinates for the same estimate, so for one step the side makes no difference. The invariant mode of the library therefore takes the constant derivative and leaves out the move of the covariance. It needs measurements with this property. Points on known planes do not have it.</p>
+</div>
+<div class="paragraph">
+<p><strong>The unscented update</strong> uses no derivative. It takes \(2n\) or \(2n+1\) states \(\hat X\exp(\pm\sqrt n\,s_i)\), maps each of them, and computes the mean and the covariance of the images. A mean of versors or subspaces is the state from which the weighted sum of the logarithms is zero.</p>
+</div>
+<div class="paragraph">
+<p><strong>The quadrature update</strong> takes a grid of \(q^n\) states with the weights of Gauss&#8217;s rule. It is exact for functions that are polynomials of a low degree (<a href="#sec-best-linear-part">The best linear part of a function</a>), and it is only useful for a few coordinates.</p>
+</div>
+<div class="paragraph">
+<p>The following table has the mean angle between the estimated and the true attitude in degrees, after the first and after the twelfth measurement, for 400 simulated bodies. The first attitude has an error with a standard deviation of 40° about each axis, and the first position one of 1.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 27.2727%;">
+<col style="width: 18.1818%;">
+<col style="width: 18.1818%;">
+<col style="width: 18.1818%;">
+<col style="width: 18.1819%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Measurement</th>
+<th class="tableblock halign-left valign-top">Iterated</th>
+<th class="tableblock halign-left valign-top">Single step</th>
+<th class="tableblock halign-left valign-top">Invariant</th>
+<th class="tableblock halign-left valign-top">Unscented</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Four points at the distance 3 to 5</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">1.7 / 1.1</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">20.5 / 1.5</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">20.5 / 1.3</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">28.9 / 1.2</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Four points at the distance 30 to 50</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.17 / 0.15</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">20.3 / 0.29</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">20.3 / 0.26</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">28.9 / 0.20</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Three marks on the body</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">8.3 / 3.2</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">24.1 / 3.5</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">24.1 / 3.3</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">37.8 / 3.5</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Measured poses with 29° errors</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">38.2 / 4.8</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">38.3 / 5.0</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">no such update</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">38.2 / 4.9</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>The iterated update is the default. The others are close to it after many measurements, or when the first error is small. The validations of NuGApy and NuGA.NET contain this simulation.</p>
+</div>
+<div class="paragraph">
+<p><strong>Limits.</strong> A Gaussian has one maximum. If the measurements allow several separate poses, all updates can end at a wrong one. An example is a body that measures points on a few planes without knowing which side it sees.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-filter-robust">11.4. Wrong measurements</h3>
+<div class="paragraph">
+<p>Some measurements are wrong by much more than their noise says, for example a point that a camera matched with another one. The square in the sum above gives them a large influence. A gate ignores a whole measurement. A <strong>robust loss</strong> changes the sum instead. The numbers of a measurement form groups, such as the coordinates of one point. A group of \(m\) numbers with the residual \(v\) has the squared distance \(s=v^TR^{-1}v\), and the sum gets \(\rho(s)\) in place of \(s\):</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[\bigl|S^{-1}\delta\bigr|^2+\sum_j\rho(s_j),\qquad w(s)=\rho'(s).\]
+</div>
+</div>
+<div class="paragraph">
+<p>At the smallest sum, the derivative is the same as for normal errors with the noise \(R_j/w(s_j)\). So the library repeats the update of <a href="#sec-filter-update">The update is a projection</a> with this noise until the weights \(w\) agree with the solution. Each repetition makes the sum smaller. The covariance of the result belongs to the last weights.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 15.3846%;">
+<col style="width: 30.7692%;">
+<col style="width: 23.0769%;">
+<col style="width: 30.7693%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Loss</th>
+<th class="tableblock halign-left valign-top">\(\rho(s)\)</th>
+<th class="tableblock halign-left valign-top">\(w(s)\)</th>
+<th class="tableblock halign-left valign-top">Influence of a distant group</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Normal</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(s\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(1\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Grows with the distance.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Huber</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(s\) up to \(s=k^2\), then \(2k\sqrt s-k^2\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\(1\), then \(k/\sqrt s\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Constant.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Student&#8217;s t</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\((\nu+m)\log(1+s/\nu)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">\((\nu+m)/(\nu+s)\)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Goes to zero.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>Huber&#8217;s loss has one best state for a linear model. The default threshold \(k\) is 1.345 for one number, and for larger groups the same share of the correct ones, 17.9%, is beyond it. Student&#8217;s t distribution can have several best states. The update finds the one near the prediction, so a good prediction is important. Both sums belong to a real probability density, and its logarithm is in the likelihood of the filter.</p>
+</div>
+<div class="paragraph">
+<p>The smoother computes all weights again at the new path. So it can also find a wrong measurement that the filter accepted at the start, when the state was still unknown.</p>
+</div>
+<div class="paragraph">
+<p>The following table has the root mean square errors of the angle in rad and of the position for simulated bodies that see four markers in each step. The wrong markers have large random errors.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 20%;">
+<col style="width: 20%;">
+<col style="width: 20%;">
+<col style="width: 20%;">
+<col style="width: 20%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Wrong markers</th>
+<th class="tableblock halign-left valign-top">No protection</th>
+<th class="tableblock halign-left valign-top">Gate for the whole measurement</th>
+<th class="tableblock halign-left valign-top">Huber</th>
+<th class="tableblock halign-left valign-top">Student&#8217;s t, \(\nu=4\)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">None</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.032 / 0.012</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.032 / 0.012</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.032 / 0.012</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.033 / 0.013</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">10%</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.261 / 0.115</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.039 / 0.039</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.040 / 0.021</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.035 / 0.014</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">30%</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.455 / 0.194</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.064 / 0.089</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.062 / 0.058</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.044 / 0.020</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect2">
+<h3 id="sec-filter-extended">11.5. Extended poses</h3>
+<div class="paragraph">
+<p>A body with an inertial sensor needs its rotation \(R\), velocity \(v\) and position \(p\), and perhaps the positions of landmarks. These \(k\) vectors together with \(R\) form one versor in the space with the signature \((3,0,k)\), that is with \(k\) null vectors \(n_i\) orthogonal to everything:</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[X=\Bigl(1+\tfrac12\sum_i t_i\wedge n_i\Bigr)R,\qquad e_j\mapsto R\,e_j\ \text{ up to multiples of the } n_i .\]
+</div>
+</div>
+<div class="paragraph">
+<p>For \(k=1\) this is a motor of PGA. For \(k=2\) it is known as the group \(SE_2(3)\). The program computes the exponential with the same versor code as everywhere else, and the adjoint in closed form.</p>
+</div>
+<div class="paragraph">
+<p><strong>The inertial step.</strong> In a time \(t\) with the constant angular velocity \(\omega\) and the constant measured acceleration \(a\) of the body, and with the gravity \(g\),</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[R\leftarrow R\,e^{\omega t},\quad v\leftarrow v+gt+R\,\Gamma_1a\,t,\quad p\leftarrow p+vt+\tfrac12gt^2+R\,\Gamma_2a\,t^2 ,\]
+</div>
+</div>
+<div class="paragraph">
+<p>with \(\Gamma_1=\varphi(\omega t)\) and the similar integral \(\Gamma_2\). The coordinates \(\delta\) of the difference between two such paths with the same sensor data obey a <strong>linear</strong> law without any remainder, also for large differences. After 100 steps a test found a difference of \(4\cdot10^{-14}\). With unknown sensor errors, called biases, the law is only right to first order. The biases are six more numbers of the state.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-filter-tracking">11.6. Subspaces, circles and spheres</h3>
+<div class="paragraph">
+<p><strong>Subspaces.</strong> The state is a unit blade \(A\) and the tangent bivector \(V\) with which it turns. In a step \(A\) goes along the geodesic and \(V\) is transported parallel to it. Random accelerations with a constant power make both uncertain, with the covariance of an integral of white noise. The change of \((A,V)\) is another pair of tangent bivectors: the first moves \(A\), and the second is added to \(V\) before the transport. The metric of the space must be positive definite, because other metrics have no distances for a covariance.</p>
+</div>
+<div class="paragraph">
+<p>Vectors of the subspace with errors are a measurement too. Only the part of a vector across the subspace says something about it, so the residual is the rejection of the vector from \(A\).</p>
+</div>
+<div class="paragraph">
+<p><strong>Round objects.</strong> A sphere, a circle or a pair of points has a centre, a direction and a radius. The change of the radius is relative, \(\varrho\,e^{\delta}\), so it stays positive. The derivative by the motion comes from the rates of the CGA blade in <a href="#sec-geometry-rates">Rates of geometric objects and moving bodies</a>. The residual of a measured point has the component across the plane of the object and the difference between the radius and the distance from the centre inside the plane.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-filter-consistency">11.7. Is the covariance right?</h3>
+<div class="paragraph">
+<p>If the model is right, \(\delta^TP^{-1}\delta\) for the true error \(\delta\) is a sample of the \(\chi^2\) distribution with \(n\) degrees of freedom, and its mean is \(n\). With many simulated runs, the sum has narrow limits. A filter that trusts itself too much is above them. The normalised innovation squared has the same property and needs no true state, so it can also be used to reject wrong measurements (<a href="#sec-filter-robust">Wrong measurements</a>). In 2000 simulated runs of the pose, navigation and circle filters of the validation program, the mean was between 0.98 and 1.04 times \(n\).</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-filter-noise">11.8. Unknown noise</h3>
+<div class="paragraph">
+<p>A filter needs the covariances \(Q\) and \(R\) of the noise, but they are often unknown. The library estimates them from the innovations \(e_t=z_t-H\hat x_t\). If the filter is right, \(e_t\) has the covariance \(C_t=HP_tH^T+R\), and different innovations are independent. So the logarithm of the likelihood of all data is</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[\ell=-\tfrac12\sum_t\bigl(e_t^TC_t^{-1}e_t+\log\det C_t+m\log2\pi\bigr).\]
+</div>
+</div>
+<div class="paragraph">
+<p><strong>Coordinates.</strong> A noise covariance changes as \(R=S(1+\Theta)S^T\) with a symmetric matrix \(\Theta\). Its coordinates are relative changes, so their size does not depend on the units. A structure limits \(\Theta\) to a subspace: diagonal matrices, one factor for the whole matrix, or the matrices that commute with a group (<a href="#sec-covariance-symmetry">The symmetry of a covariance</a>). A small number of parameters needs less data.</p>
+</div>
+<div class="paragraph">
+<p><strong>Derivatives.</strong> The filter also carries the derivatives \(\hat x_a\) and \(P_a\) of its estimate by each parameter \(\theta_a\). With \(e_a=-H\hat x_a\) and \(C_a=HP_aH^T+R_a\), each measurement gives the score and Fisher&#8217;s information</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[g_a=\tfrac12e^TC^{-1}C_aC^{-1}e-\tfrac12\operatorname{tr}(C^{-1}C_a)-e_a^TC^{-1}e,\qquad I_{ab}=\tfrac12\operatorname{tr}(C^{-1}C_aC^{-1}C_b)+e_a^TC^{-1}e_b .\]
+</div>
+</div>
+<div class="paragraph">
+<p><strong>While the filter runs</strong>, each measurement changes the parameters by \(I_{\text{sum}}^{-1}g\), where \(I_{\text{sum}}\) is the sum of the information so far. The first terms of this sum come from a bad noise, so their influence decays. With a memory of \(N\) measurements, all old terms decay, and the estimate follows a noise that changes slowly.</p>
+</div>
+<div class="paragraph">
+<p><strong>For recorded data</strong>, <code>fit_noise</code> repeats the filter with fixed noise and changes the parameters with the sum of all scores until the likelihood is largest. The derivatives are exact for a linear filter. For the other ones they leave out the change of the linearisation: the score of a pose filter was right to about 1%, and the one of an unscented update to 5%. The inverse of the information gives the deviations of the variances.</p>
+</div>
+<div class="paragraph">
+<p><strong>What the data can tell.</strong> The innovations determine all parameters only if the sensors show the state and there are not too many parameters. <code>variance_deviations</code> shows which ones remain uncertain. If the first guess is more than 100 times too small, the running estimate needs many measurements to correct it. It is better to start with a value that is too large.</p>
+</div>
+<div class="paragraph">
+<p><strong>Robust updates and unknown noise</strong> work together. The weights lower the squares of the residuals, also for correct measurements, and the library divides by the mean of this effect. If many measurements are wrong, Huber&#8217;s loss still gives a noise that is too large. In a test with 10% wrong values of 15 standard deviations, the estimated \(R\) was 22 times too large without protection, 5.7 times with Huber&#8217;s loss, and 1.5 times with Student&#8217;s t. For Student&#8217;s t distribution, \(R\) is the scale matrix, and the covariance of the errors is larger by \(\nu/(\nu-2)\).</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-covariance-blade">11.9. The covariance as a blade</h3>
+<div class="paragraph">
+<p>The covariance \(P\) of \(n\) numbers is a linear map. Its graph is a subspace with the dimension \(n\) of a space with \(2n\) dimensions:</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[\mathcal P=\{(Py,\,y)\} .\]
+</div>
+</div>
+<div class="paragraph">
+<p>An exact state is the subspace of the vectors \((0,y)\), and a completely unknown one is the subspace of the vectors \((x,0)\). The principal angles between \(\mathcal P\) and the first of them have the eigenvalues of \(P\) as tangents. So the infinite covariance is an ordinary blade, at 90° from zero.</p>
+</div>
+<div class="paragraph">
+<p><strong>A filter step</strong> maps the blades by a linear relation, a set of pairs of vectors before and after:</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[\text{measurement: }(x,\,y)\to(x,\;y+H^T\mu)\ \text{with}\ R\mu=Hx,\qquad\text{time: }(x,\,F^Ty)\to(Fx+Qy,\;y).\]
+</div>
+</div>
+<div class="paragraph">
+<p>If all matrices are invertible, this is a linear map that keeps the skew form \(x_1\cdot y_2-x_2\cdot y_1\). As a relation it also exists for exact measurements and a singular \(F\). Two steps are again one relation of the same size.</p>
+</div>
+<div class="paragraph">
+<p><strong>The steady state</strong> is the blade that a step does not change. The library doubles the relation: 1, 2, 4, 8, … steps. The last digits come from Newton&#8217;s method, in which each covariance is a sum of squares. Directions that no measurement shows and that do not decay stay unknown.</p>
+</div>
+<div class="paragraph">
+<p><strong>Distance.</strong> The number \(d(P_1,P_2)=\sqrt{\sum\log^2\lambda_i}\) with the eigenvalues \(\lambda_i\) of \(P_1^{-1}P_2\) does not depend on the coordinates. No step of a filter makes it larger. This is why a filter forgets its start.</p>
+</div>
+<div class="paragraph">
+<p><strong>Observability.</strong> \(n\) measurements with the variance 1 turn the blade of an unknown first state by the angles \(\arctan\sigma_i^2\), with the singular values \(\sigma_i\) of the matrix with the blocks \(H,HF,\ldots,HF^{n-1}\). A zero angle is a direction that no measurement shows. The same test with \(F^T\) and the noise matrix \(G^T\) finds directions that the noise does not reach.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-filter-symmetric">11.10. Symmetric systems</h3>
+<div class="paragraph">
+<p>Let a group act on the state by orthogonal matrices \(g\), and let \(F\), \(Q\), \(H^TR^{-1}H\) and the first covariance commute with all of them. Then all covariances of the filter commute with \(g\) too, and they have a block form. The library finds the blocks from the group alone. A symmetric sum of products of the matrices \(g\) commutes with every matrix of the system, so its eigenspaces are invariant. Random coefficients give the smallest ones.</p>
+</div>
+<div class="paragraph">
+<p>Each block is an independent small filter. <a href="#sec-mode-filters">One filter for each mode</a> and the other sections of <a href="#sec-symmetric-systems">Symmetric Systems and Signals</a> develop this idea.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-filter-accuracy">11.11. Accuracy</h3>
+<div class="paragraph">
+<p>The linear filter with its smoother is compared with the solution of the whole problem in 100-digit arithmetic, in which all states and measurements have one joint distribution. The problems include unknown starts, exact measurements, nearly equal measurements with errors of \(10^{-6}\), and units between \(10^{-4}\) and \(10^4\). The median error is below \(5\,\kappa\,\varepsilon\) for all kinds. For the very precise measurements some errors are larger, because the state is also rounded between the steps. The largest of 400 problems was \(6\cdot10^{-10}\) standard deviations. The steady state agrees with the solver of SciPy to a relative error of \(4\cdot10^{-11}\) on 299 random systems with up to 8 states. The C# library and this library agree to \(10^{-10}\) on the same data for all filters.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="sec-symmetric-systems">12. Symmetric Systems and Signals</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Many systems do not change if their channels change places: the phases of a transmission line, equal machines on one bus, the antennas of a ring. A group \(G\) of orthogonal matrices describes this, and the operators that commute with all of \(G\) are its <strong>class</strong> \(\mathcal A(G)\). This chapter shows what the symmetry does to Kalman filters, covariances, signals and stability. The theorem numbers are those of the paper <em>Symmetry-Indexed Operator Theory for Vector-Valued Signals</em> (v6).</p>
+</div>
+<div class="sect2">
+<h3 id="sec-modes">12.1. The modes of a group</h3>
+<div class="paragraph">
+<p>The space splits into <strong>modes</strong> (Theorem 1). A mode has \(m\) copies of one smallest invariant subspace, and in the right bases all copies look the same. An operator of the class cannot mix two modes. Inside a mode it is one \(m\times m\) matrix, the <strong>transfer block</strong>, over the real numbers, the complex numbers or the quaternions:</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[A=\sum_i\sum_{r}U_{i,r}^\dagger\,A_i\,U_{i,r},\qquad \dim\mathcal A(G)=\sum_i m_i^2\,\dim\mathbb D_i .\]
+</div>
+</div>
+<div class="paragraph">
+<p>The rows of \(U_{i,r}\) give the coordinates of the mode \(i\), one set for each repetition \(r\). The type \(\mathbb D_i\) says which matrices commute with the smallest piece: only the numbers for a real piece, also a quarter turn for a complex one, and three quarter turns for a quaternion one.</p>
+</div>
+<div class="paragraph">
+<p><strong>Computation.</strong> A random symmetric matrix, averaged over the group, commutes with the group. Its eigenspaces are the smallest pieces. Two pieces belong to the same mode if the average of a random map between them is not zero, and this average is also the map that matches their bases. So the library needs only the averages, and it works for every finite group and for the circle, rotation and torus groups.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-mode-filters">12.2. One filter for each mode</h3>
+<div class="paragraph">
+<p>If \(F\), \(Q\), \(H^TR^{-1}H\) and the first covariance belong to the class, then so do all covariances of the filter. In the coordinates of the modes the filter becomes one small filter for each mode, with the matrices \(F_i\) and \(Q_i\). All repetitions share one covariance, because it does not depend on the data. A complex mode has a Hermitian covariance.</p>
+</div>
+<div class="paragraph">
+<p>The gain and the steady state belong to the class as well. So a steady Kalman filter of a symmetric system is itself a symmetric operator, and \(F(1-KH)\) has one small block for each mode. For a ring of 60 channels with 3 states each, a step in C# took 1.3 ms in place of 90 ms.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-covariance-symmetry">12.3. The symmetry of a covariance</h3>
+<div class="paragraph">
+<p><strong>Averaging.</strong> The mean \(\bar P=\int gPg^T\,dg\) is the nearest covariance in the class. For a chain of groups the layers are orthogonal, so the squares of their sizes add up to \(\|P\|^2\). <code>symmetry_shares</code> returns these parts.</p>
+</div>
+<div class="paragraph">
+<p><strong>Proper errors.</strong> The errors of a phasor vector \(z\) are proper if \(z\) and \(e^{i\varphi}z\) have the same distribution. The covariances \(C=E[zz^\dagger]\) and \(C'=E[zz^T]\) measure the difference: the singular values of \(C^{-1/2}C'C^{-T/2}\) are numbers between 0 and 1. If all are 0, a complex filter loses nothing.</p>
+</div>
+<div class="paragraph">
+<p><strong>A test.</strong> For \(N\) normal samples with the covariance \(\hat P\), the statistic</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[N\,\bigl(\log\det\bar{\hat P}-\log\det\hat P\bigr)\]
+</div>
+</div>
+<div class="paragraph">
+<p>has nearly a \(\chi^2\) distribution if the true covariance has the symmetry. For few samples this approximation is bad. But the exact distribution is the same for all covariances of the class, so simulated samples give an exact answer.</p>
+</div>
+<div class="paragraph">
+<p><strong>Few samples.</strong> If the symmetry is known, \(\bar{\hat P}\) is the most likely covariance. It has fewer unknown numbers, and so a smaller error.</p>
+</div>
+<div class="paragraph">
+<p><strong>Noise without the symmetry.</strong> A filter can use the averaged noise \(\bar Q\) although the true one is \(Q\). Its gain then belongs to the class, and the average of its true covariance is the covariance that it reports. The trace does not change in an average. So the filter reports the right total variance, and only the parts are wrong. <code>averaged_filter_report</code> computes the loss against the best filter.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-polyphase">12.4. Polyphase signals</h3>
+<div class="paragraph">
+<p>The phase \(p\) of \(n\) phases has the signal</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[x_p(t)=\sum_c\operatorname{Re}\bigl(z_c(t)\,e^{2\pi i\,k_cp/n}\bigr)+\text{noise},\qquad z_c(t+\tau)=e^{2\pi i\,h_cf\tau}\,z_c(t)+\text{small steps},\]
+</div>
+</div>
+<div class="paragraph">
+<p>where the component \(c\) has the sequence \(k_c\) and the harmonic \(h_c\). If the frequency \(f\) is known, this model is linear, so the Kalman filter gives the best estimate of all phasors after each sample, and the smoother gives the best one with all samples. The shift of the phases multiplies \(z_c\) by \(e^{2\pi i\,k_c/n}\). So the filter splits by sequence if the noise is the same in all phases. The sequences \(k\) and \(n-k\) of a real signal share one filter, because one sample cannot tell them apart. All other sequences are independent.</p>
+</div>
+<div class="paragraph">
+<p>An unknown frequency is one more state, and then the model is not linear. The first samples say little about both, and a linear model at a bad estimate can lead to a wrong frequency. The tracker therefore solves the whole problem again after 4, 8, 16, … samples, until the errors are small. In 60 simulated signals the filter still ended at a wrong frequency in 3 cases, and the smoother in none.</p>
+</div>
+<div class="paragraph">
+<p><strong>Example.</strong> A voltage sag with the noise 0.05: the phase \(a\) falls to 40% for 0.1 s. The mean error of the three amplitudes was 0.036 for the analytic signal, 0.026 for the tracker and 0.018 for its smoother. The process noise is a setting. If it is not known, the largest likelihood gives a good value.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-uncertain-ellipse">12.5. The ellipse of an uncertain phasor</h3>
+<div class="paragraph">
+<p>The point \(\operatorname{Re}(z\,e^{i\theta})\) with \(z\in\mathbb C^n\) runs through an ellipse with the semi-axes \(a\ge b\):</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[z=e^{i\varphi}(a\,u-i\,b\,v),\qquad a^2+b^2=|z|^2,\quad a^2-b^2=|z\cdot z|,\quad a\,b\;u\wedge v=\operatorname{Im}z\wedge\operatorname{Re}z .\]
+</div>
+</div>
+<div class="paragraph">
+<p>The blade \(u\wedge v\) is the plane with the sense of the rotation. A covariance of \(z\) gives the errors of \(a\), \(b\), \(\varphi\), of the direction of \(u\) in the plane, and of the tilt of the plane. The errors of \(\varphi\) and of the direction grow like \(1/(a^2-b^2)\), and the tilt of \(v\) grows like \(1/b\). So a circle has no axes and a line has no plane, and the library says so when \(a-b\) or \(b\) is less than three standard deviations.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-rotating-filter">12.6. Filters in a rotating frame</h3>
+<div class="paragraph">
+<p>The matrices of a salient machine depend on the angle of the rotor, but they are constant in the frame of the rotor. Let the frame turn by the orthogonal matrix \(T\) in each step. The filter runs in the frame with constant matrices, and the results are turned back: the mean is \(T^k\hat x\) and the covariance is \(T^kPT^{-k}\). So there is a steady state although the system seen from outside never repeats.</p>
+</div>
+<div class="paragraph">
+<p>With the quarter turn \(J\) the covariance splits into two parts (Theorem 5):</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[P=\tfrac12(P+JPJ^T)+\tfrac12(P-JPJ^T).\]
+</div>
+</div>
+<div class="paragraph">
+<p>The first is complex-linear and looks the same from every frame. The second, the <strong>mirror part</strong>, turns twice as fast as the frame. It couples the frequencies \(\omega\) and \(2\omega_0-\omega\). If it is zero, a complex filter is enough.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-spectral-filters">12.7. Filters and spectra</h3>
+<div class="paragraph">
+<p>For periodic signals with the spectra \(S(\omega)\) of the signal and \(N(\omega)\) of the noise, the best filter that may use the whole signal is the Wiener filter \(S(S+N)^{-1}\), one matrix for each frequency. If the signal is balanced, it is one real number between 0 and 1 for each pair of sequence and harmonic.</p>
+</div>
+<div class="paragraph">
+<p>A Kalman filter in its steady state is a filter with the transfer matrix</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[T(\omega)=\bigl(1-e^{-i\omega}(1-KH)F\bigr)^{-1}K .\]
+</div>
+</div>
+<div class="paragraph">
+<p>If its smoother also reaches a steady state, the transfer matrix of the smoother is the one of the Wiener filter for the spectrum of the state-space model. The two agree to \(10^{-15}\) in the tests.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-causal-passivity">12.8. Passivity and stability margins</h3>
+<div class="paragraph">
+<p><strong>Passivity.</strong> A device with the transfer matrix \(H\) never gives back more energy than it got if \(H\) is stable and</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[\gamma=\min_\omega\lambda_{\min}\Bigl(\tfrac12\bigl(H(i\omega)+H(i\omega)^\dagger\bigr)\Bigr)\ge0 .\]
+</div>
+</div>
+<div class="paragraph">
+<p>With a symmetry of the ports there is one such test for each mode (Theorem 19). A grid of frequencies can miss the minimum. For a state-space model the frequencies at which an eigenvalue has a given value \(\gamma\) are eigenvalues of a matrix pencil. The library therefore goes from one level to a lower one until no such frequency exists. Then the minimum is exact. Poles on the boundary of the stability region are lossless parts if they are simple and their residues are positive semidefinite, and they are split off first. A strictly passive model has a storage function \(\tfrac12x^TXx\), which comes from the Riccati equation of a Kalman filter.</p>
+</div>
+<div class="paragraph">
+<p><strong>Margins.</strong> A loop \(x'=Ax\) stays stable for every unbalance \(\Delta\) with</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[\|\Delta\|_2&lt;\min_\omega\sigma_{\min}(A-i\omega),\]
+</div>
+</div>
+<div class="paragraph">
+<p>and for complex \(\Delta\) no larger number is possible. If \(A\) is normal, this is the distance of its eigenvalues from the axis, as in Theorem 21. Otherwise it can be much smaller. For \(A=\begin{pmatrix}-1&amp;20\\0&amp;-1\end{pmatrix}\) the eigenvalues have the distance 1, and the margin is 0.05. For real \(\Delta\) the true margin can be larger. The same search by levels finds the minimum, again for each mode.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-pose-symmetry">12.9. The symmetry of a measured pose</h3>
+<div class="paragraph">
+<p>Let a sensor measure points of a body with errors that are equal in all directions. An orthogonal map that takes the set of points to itself acts on the bivectors of the small motions about the centre of the points. The information of the measurement commutes with this action, for every pose. So some entries of the covariance are zero. For four points at the corners of a square, the errors of the position and of the angles about the centre are not correlated, and the errors for the two axes in the plane are equal.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-best-linear-part">12.10. The best linear part of a function</h3>
+<div class="paragraph">
+<p>For an uncertain state with the small change \(\delta\) and a function with the change \(y\) of its value, the matrix \(G=E[y\,\delta^T]\,P^{-1}\) gives the best linear approximation:</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[y=G\,\delta+e,\qquad E[e\,\delta^T]=0,\qquad E[ee^T]=E[yy^T]-GPG^T .\]
+</div>
+</div>
+<div class="paragraph">
+<p>This is Bussgang&#8217;s rule for amplifiers. The remainder \(e\) is the distortion. If the function commutes with a group and the distribution of \(\delta\) has the symmetry, then \(G\) belongs to the class. The library computes the mean values with Gauss quadrature, \(q\) points for each of the \(n\) coordinates. That is exact for polynomials, with a degree up to \(2q-1\) for the products. The number of points is \(q^n\), so this is for few coordinates. The update mode <code>'quadrature'</code> uses the same points for a measurement.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="sec-symmetric-accuracy">12.11. Checks</h3>
+<div class="paragraph">
+<p>The filters for the modes are compared with the full linear filter, and the types and dimensions with Table 3 of the paper. The margins agree with 100-digit minima to a few \(\kappa\,\varepsilon\), and a fine sweep of 200 random systems found no smaller value. Each stability margin is confirmed by a perturbation of this size that brings an eigenvalue to the boundary. The simulated errors of the tracker have the covariance that it reports, with a known and with an unknown frequency. The C# library and this library agree to \(10^{-10}\) on the same data.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="sec-validation">13. Validation: invariants that serve as tests</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>The following identities hold for the mathematics above. Each one can be checked on random data with a tolerance a few orders of magnitude above \(\varepsilon_{\mathrm{geom}}\), and several are the checks the library itself performs in debug builds. They form a complete test suite for the theory.</p>
 </div>
 <div class="sect2">
-<h3 id="space_level_invariants">10.1. Space-level invariants</h3>
+<h3 id="space_level_invariants">13.1. Space-level invariants</h3>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
 <col style="width: 40%;">
@@ -3339,7 +4285,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </table>
 </div>
 <div class="sect2">
-<h3 id="blade_level_invariants">10.2. Blade-level invariants</h3>
+<h3 id="blade_level_invariants">13.2. Blade-level invariants</h3>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
 <col style="width: 40%;">
@@ -3408,7 +4354,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </table>
 </div>
 <div class="sect2">
-<h3 id="bivector_and_similitude_level_invariants">10.3. Bivector- and similitude-level invariants</h3>
+<h3 id="bivector_and_similitude_level_invariants">13.3. Bivector- and similitude-level invariants</h3>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
 <col style="width: 40%;">
@@ -3470,7 +4416,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="geometry_level_invariants">10.4. Geometry-level invariants</h3>
+<h3 id="geometry_level_invariants">13.4. Geometry-level invariants</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -3497,7 +4443,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect1">
-<h2 id="sec-glossary">11. Glossary and notation</h2>
+<h2 id="sec-glossary">14. Glossary and notation</h2>
 <div class="sectionbody">
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -3748,7 +4694,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect1">
-<h2 id="conclusion">12. Conclusion</h2>
+<h2 id="conclusion">15. Conclusion</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>This guide has collected the complete mathematical specification of NuGA.jl, the Julia quadratic-space and geometry library: the classification of metrics by signature and layout; the group-theoretic structure of isometries, their Lie algebra of metric-skew generators, and the similitudes generated by versors; the blade representation of weighted subspaces with its full geometric algebra of products, involutions, and duals; the bivector layer with its Lie theory, plane decompositions, and six exponential methods; the compensated numerical kernels that make the results deterministic across platforms; the leading computational costs of every operation; the projective, conformal, and affine geometry built on these spaces; and full multivectors, symmetry classes, and quaternions. Together with the invariant catalogue of <a href="#sec-validation">Validation: invariants that serve as tests</a>, this material is intended to serve directly as the source technical report on the library.</p>
@@ -3758,7 +4704,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-24 13:15:24 UTC
+Last updated 2026-12-26 08:56:56 UTC
 </div>
 </div>
 <script type="text/x-mathjax-config">

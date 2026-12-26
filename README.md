@@ -4,10 +4,11 @@
 
 NuGA.jl computes with subspaces, bivectors and similitudes of spaces with any symmetric metric: Euclidean, Lorentzian, degenerate, or not diagonal. On top
 of these it has projective geometry (PGA), conformal geometry (CGA) in two coordinate layouts, affine subspaces, full multivectors, quaternions and dual
-quaternions, and operators on signals with a symmetry.
+quaternions, and operators on signals with a symmetry. It also has derivatives of functions of all these objects, and Kalman filters for vectors, poses,
+subspaces, circles, spheres and polyphase signals.
 
 It is the Julia version of [NuGA.NET](https://github.com/ga-explorer/GeometricAlgebraFulcrumLib) (C#) and [NuGApy](https://github.com/ga-explorer/NuGApy)
-(Python) 0.6.2, with the same capabilities and names, and results that agree with both.
+(Python) 0.11.0, with the same capabilities and names, and results that agree with both.
 
 - **Factored representations.** A blade is an orthonormal frame with a weight, a similitude is a list of reflections, and a bivector is a skew-symmetric matrix. The
   storage grows with n², so hundreds of dimensions are possible.
@@ -88,6 +89,20 @@ z = [2.0 0.5 0.4; 0.4 2.0 0.5; 0.5 0.4 2.2]
 Symmetry.rho(z, Symmetry.cyclic_channel_shift(3))    # the distance from the balanced operators
 ```
 
+Derivatives and Kalman filters:
+
+```julia
+using NuGA.Calculus, NuGA.Filtering
+
+d = bivector_from_outer_product(e3, [1, 0, 0], [0, 0, 1])
+differential(b -> map_vector(exp(b), [1.0, 2, 3]), 0.5 * d, d)       # → [2.153322, 0, -2.315859]
+
+poses = MotorStates(pga)                                             # the state is a motor, its error a bivector
+f = KalmanFilter(Gaussian(poses, translation(pga, zeros(3)), covariance_of(poses; linear = 1.0, angular = 0.7)))
+marks = [4.0 0 0 -3; 0 5 0 2; 0 0 3 1]                               # known points of the world
+update!(f, measured_points(MotorMeasurements(poses), marks, marks .- [1, 0, 0], 0.01)).is_accepted                # → true
+```
+
 ## Documentation
 
 | | |
@@ -106,6 +121,8 @@ Symmetry.rho(z, Symmetry.cyclic_channel_shift(3))    # the distance from the bal
 6. [multivectors and quaternions](examples/06_multivectors.jl)
 7. [signals and symmetry](examples/07_signals_and_symmetry.jl)
 8. [accuracy, errors and validations](examples/08_accuracy.jl)
+9. [derivatives, fits and curved surfaces](examples/09_calculus.jl)
+10. [Kalman filters](examples/10_kalman_filters.jl)
 
 ## The space families
 
@@ -142,7 +159,7 @@ julia --project=. bin/validate.jl all --trials 20
 julia --project=. bin/validate.jl witt-space --trials 100 --min 2 --max 6
 ```
 
-From Julia, use `NuGA.Validations.run_validations`. The API guide lists the [names of the suites](docs/NuGA_API_Guide.md#16-validations).
+From Julia, use `NuGA.Validations.run_validations`. The API guide lists the [names of the suites](docs/NuGA_API_Guide.md#19-validations).
 
 ## License
 

@@ -42,3 +42,8 @@ export BalancedStability, ChannelUniformAnalysis, CircleGroup, CirculantOperator
     symmetrize_surface, synthesize, time_shift, to_realified, tops_torus, torus_decomposition, transfer_blocks,
     transfer_dimension, transfer_matrices, transfer_surface, transposed_line, twisted_shift, twisted_shift_matrix,
     twisted_time_shift, unitary, vector_action_error, wiener_kernel, zero_mean_projector
+export PermutationGroup, phase_permutations, dual_three_phase
+export Mode, ModeDecomposition, irrep_dimension, block_size, repetitions, component, components, analysis, mode_coordinates, mode_vector, coefficients,
+    block, blocks, block_of, mode_operator, projector, real_bases, defect
+export CausalPassivity, ModeMargin, ModePassivity, StabilityMargin, StateSpaceModel, discretized, eigenvalue_margin, margin, passivity, response,
+    smallest_perturbation, storage, worst

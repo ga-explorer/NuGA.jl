@@ -62,7 +62,7 @@ function eliminate!(a::Matrix{Float64}, eta::Vec, tolerance::Real, min_quality::
         sizes = d .^ 2 .+ tail_euclid
         sqrt(maximum(sizes)) <= tolerance && return normals
         t = argmax([sizes[j] > tolerance^2 ? q[j]^2 / sizes[j] : 0.0 for j in 1:m])
-        if !(abs(q[t]) >= min_quality * sizes[t])
+        if q[t] == 0 || !(abs(q[t]) >= min_quality * sizes[t])
             # What is left may be a translation x + z ⟨w, x⟩, which is a product of two reflections.
             rest = sizes .- vec(sum(view(squares, m+1:length(rows), :); dims = 1))
             if length(radical) == 1 && maximum(rest) <= tolerance^2

@@ -7,6 +7,7 @@ using TOML
 using Test
 
 include("fixtures.jl")
+include("cases.jl")
 
 const TEST_FILES = [
     "interface",             # text, operators, types, errors
@@ -19,6 +20,15 @@ const TEST_FILES = [
     "signals_fixtures",
     "geometry_fixtures",
     "symmetry_fixtures",
+    "calculus",              # derivatives of multivectors, and surfaces
+    "calculus_spaces",       # derivatives by vectors, bivectors, blades and similitudes
+    "geometry_calculus",     # motions, decoders, and derivatives in PGA and CGA
+    "linear_filters",        # covariances, the linear Kalman filter, steady states
+    "estimation",            # fitted flats, rounds and transformations
+    "state_filters",         # filters for versors, subspaces and nonlinear functions
+    "ready_filters",         # filters for motors, extended poses, moving subspaces and round objects
+    "robust_filters",        # robust losses, and the estimation of the noise
+    "symmetric_filters",     # modes, causal passivity, margins, and the filters for symmetric systems and polyphase signals
     "validations",           # checks against BigFloat references
 ]
 
@@ -27,7 +37,8 @@ const TEST_FILES = [
         # Each file has its own module, because some names mean different things in the parts of the library.
         @eval module $(Symbol("Test_", name))
             using LinearAlgebra, NuGA, Random, TOML, Test
-            import ..Main: plain, agree, replay, EXPECTED_ERRORS
+            import ..Main: plain, agree, replay, EXPECTED_ERRORS, run_cases, check, check_result, expects, as_floats, as_matrix, as_vectors, space_of,
+                blade_coordinates, numbers
             include($(joinpath(@__DIR__, name * ".jl")))
         end
     end

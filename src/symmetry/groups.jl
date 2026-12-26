@@ -192,6 +192,25 @@ generators(g::ProductGroup) = [generators(g.first); generators(g.second)]
 average(g::ProductGroup, a::AbstractMatrix{<:Real}) = average(g.first, average(g.second, a))
 
 """
+    PermutationGroup(n)
+
+All permutations of the coordinates of ℝⁿ. For n ≥ 2, only the matrices `a I + b 1 1ᵀ` commute with them. Alias: `phase_permutations(n)`.
+"""
+struct PermutationGroup <: SymmetryGroup
+    name::String
+    generators::Vector{Matrix{Float64}}
+    function PermutationGroup(n::Integer)
+        n >= 2 || throw(ArgumentError("At least two coordinates are needed."))
+        return new("S$n on ℝ^$n", [cyclic_shift_matrix(n), eye(n)[[2; 1; 3:n], :]])
+    end
+end
+function average(g::PermutationGroup, a::AbstractMatrix{<:Real})
+    m, n = check_operator(g, a), dimension(g)
+    diagonal, others = tr(m) / n, (sum(m) - tr(m)) / (n * (n - 1))
+    return fill(others, n, n) + (diagonal - others) * eye(n)
+end
+
+"""
     LiftedChannelGroup(channel_group, T)
 
 A group that acts on the channels of a signal, in the same way on each of the T samples. Alias: `lift_to_signals`.
@@ -233,7 +252,8 @@ cyclic_phase_shift_with_quarter_turn(n::Integer) = ProductGroup(cyclic_phase_shi
 """
     cyclic_phase_shift_with_quarter_turn_and_conjugation(n)
 
-Cyclic shifts, quarter turns and conjugation: one real gain for each sequence (dimension n). It is built from the powers of J instead of
+Cyclic shifts, quarter turns and conjugation: the real circulant matrices, with conjugate gains for the sequences k and n − k (dimension n). It is
+built from the powers of J instead of
 all `exp(φJ)`, which have the same average.
 """
 cyclic_phase_shift_with_quarter_turn_and_conjugation(n::Integer) = FiniteMatrixGroup("ℤ$n × U(1)_J × ⟨K⟩ on ℝ^$(2n)",
@@ -243,6 +263,25 @@ cyclic_phase_shift_with_quarter_turn_and_conjugation(n::Integer) = FiniteMatrixG
 special_orthogonal(n::Integer) = RotationGroup(n)
 """Alias of [`TorusGroup`](@ref)."""
 tops_torus(planes::Integer) = TorusGroup(planes)
+
+"""All permutations of n phases: devices that treat every pair of phases in the same way."""
+phase_permutations(n::Integer) = PermutationGroup(n)
+
+"""
+    dual_three_phase(reciprocal = false)
+
+Two three-phase windings a₁b₁c₁ and a₂b₂c₂ whose axes are 30° apart, on the six phase quantities.
+
+A turn by 30° maps a₁ to a₂, and a₂ to −c₁, because the axis at 60° is opposite to the one at 240°. The group has 12 elements and three planes: one
+for the fundamental and the harmonics 12k ± 1, one for the harmonics 12k ± 5, and one for the zero sequences and the harmonics 12k ± 3. With
+`reciprocal` the group also has the reflection that keeps the axis of a₁.
+"""
+function dual_three_phase(reciprocal::Bool = false)
+    angles = [0, 120, 240, 30, 150, 270]
+    turn(images) = [(d = mod(a - b, 360); d == 0 ? 1.0 : d == 180 ? -1.0 : 0.0) for a in angles, b in images]
+    generators = reciprocal ? [turn(angles .+ 30), turn(-angles)] : [turn(angles .+ 30)]
+    return FiniteMatrixGroup("dual three-phase windings" * (reciprocal ? " with reflection" : ""), generators)
+end
 
 # ------------------------------------------------------------------------------------------- symmetries of time
 

@@ -107,8 +107,17 @@ quarter_turn_decomposition(n::Integer) = [IsotypicComponent("ℂ with J", COMPLE
 """Cyclic shifts and quarter turns: one complex piece for each sequence."""
 cyclic_with_quarter_turn_decomposition(n::Integer) = [IsotypicComponent("sequence $k", COMPLEX, 2, 1) for k in 0:n-1]
 
-"""Cyclic shifts, quarter turns and conjugation: one piece of real type for each sequence."""
-cyclic_with_quarter_turn_and_conjugation_decomposition(n::Integer) = [IsotypicComponent("sequence block $k", REAL, 2, 1) for k in 0:n-1]
+"""
+    cyclic_with_quarter_turn_and_conjugation_decomposition(n)
+
+Cyclic shifts, quarter turns and conjugation. The operators are the real circulant matrices. The conjugation maps the sequence k to n − k, so these
+two are one piece of complex type. The zero sequence and, for even n, the alternating sequence are of real type.
+"""
+function cyclic_with_quarter_turn_and_conjugation_decomposition(n::Integer)
+    parts = [IsotypicComponent("zero sequence", REAL, 2, 1)]
+    iseven(n) && push!(parts, IsotypicComponent("alternating sequence", REAL, 2, 1))
+    return append!(parts, [IsotypicComponent("sequence pair ($k, $(n - k))", COMPLEX, 4, 1) for k in 1:(n-1)÷2])
+end
 
 """SO(n) on ℝⁿ: one piece, of complex type only for n = 2."""
 special_orthogonal_decomposition(n::Integer) = [IsotypicComponent("ℝ^$n", n == 2 ? COMPLEX : REAL, n, 1)]

@@ -1,6 +1,6 @@
 # Porting notes
 
-How NuGA.jl relates to NuGApy 0.6.2 (Python) and to the synchronised NuGA.NET (C#). NuGA.jl was written from NuGApy, and from the C# code where the two
+How NuGA.jl relates to NuGApy 0.11.0 (Python) and to the synchronised NuGA.NET (C#). NuGA.jl was written from NuGApy, and from the C# code where the two
 differ in scope. It is not a line-by-line translation: the classes and mixins became types and multiple dispatch.
 
 - [Conventions](#conventions)
@@ -88,6 +88,23 @@ Names are the same as in NuGApy, in snake case, with these exceptions. Many func
 | `SpecialUnitaryPolarizationGroup.to_quaternion`, `.from_quaternion` | `operator_to_quaternion`, `operator_from_quaternion` |
 | `OperatorClass.contains`, `.random` | `in` or `is_member`, `rand` |
 
+**Calculus and filters**
+
+| NuGApy | NuGA.jl |
+|:--|:--|
+| `nuga.calculus` and `nuga.calculus.spaces` | one module `NuGA.Calculus`; the type of the argument decides |
+| `ScalarJet.from_rates`, `ScalarJet.variable` | `scalar_from_rates`, `scalar_variable` |
+| `Rate.coordinates`, `.from_coordinates` | `rate_coordinates`, `rate_from_coordinates` |
+| geometry methods with arguments that have rates | the same functions of a `GeometryCalculus(model, directions)` |
+| `TransformationFit(...).points(a, b)` | `fit_points(TransformationFit(...), a, b)` |
+| `MotorFilter`, `SubspaceMotionFilter`, `RoundFilter` | `KalmanFilter` with the states `MotorStates`, `SubspaceMotionStates`, `RoundStates` |
+| `filter.measurements.points(...)` | `measured_points(MotorMeasurements(states), ...)` |
+| `filter.update`, `.predict`, `.predict_velocity` | `update!`, `predict!`, `predict_velocity!` |
+| `filter.mean`, `.covariance` | `estimate(filter).mean`, `estimate(filter).covariance` |
+| `loss.weight`, `.cost`, `.log_density`, `.mean_share` | `loss_weight`, `loss_cost`, `loss_log_density`, `loss_mean_share` |
+| `NoiseEstimate.matrix`, `.variance_deviations`, `.through` | `noise_matrix`, `variance_deviations`, `through` |
+| `check_consistency(squares, total)` | `check_consistency(squares, degrees_of_freedom)`, for each square |
+
 ## Differences in behaviour
 
 - **Reflections of an isometry.** `get_reflection_normals` maps `A − I` to the canonical coordinates, not A. The part of the space that A leaves fixed then stays
@@ -103,6 +120,8 @@ Names are the same as in NuGApy, in snake case, with these exceptions. Many func
 
 ## What is not included
 
+- **Rates of the less common versors.** `GeometryCalculus` has translations, rotations, screws, scalings and spherical inversions with rates. The named variants, such as
+  `circular_rotation`, `loxodromic_transformation`, `circle_reflection` and `scaled_rigid_body_motion`, take plain numbers only. Compose them from the basic ones to get rates.
 - **The accuracy evaluators of NuGApy and NuGA.NET, line by line.** They are about 39,000 lines in Python. `NuGA.Validations` is a new and much
   smaller set of 29 suites for the same families of functions. It has references in `BigFloat` arithmetic, checks of identities, comparisons of the
   metric layouts, ill-conditioned inputs, and large dimensions. It does not have the statistics that compare
@@ -114,7 +133,7 @@ Names are the same as in NuGApy, in snake case, with these exceptions. Many func
 
 ## How the libraries are compared
 
-- `test/fixtures/*.toml` holds random inputs and the results of NuGApy 0.6.2. The scripts `test/fixtures/generate_*.py` wrote them. All parts of the
-  package are compared, about 15,000 results, most of them to a relative error of 1e-9 or less.
+- `test/fixtures/*.toml` holds random inputs and the results of NuGApy 0.11.0. The scripts `test/fixtures/generate_*.py` wrote them. All parts of the
+  package are compared, about 16,000 results, most of them to a relative error of 1e-9 or less.
 - `test/fixtures/csharp.toml` holds the reference values that NuGA.NET wrote for the tests of NuGApy (`tests/cross_language`), compared to 1e-10.
 - Results that are not unique, such as bases and lists of normals, are compared as subspaces and maps.

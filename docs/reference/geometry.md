@@ -3,11 +3,14 @@
 Written by `docs/make_reference.jl` from the docstrings.
 
 - [`src/geometry/affine.jl`](#srcgeometryaffinejl)
+- [`src/geometry/calculus.jl`](#srcgeometrycalculusjl)
 - [`src/geometry/cga.jl`](#srcgeometrycgajl)
 - [`src/geometry/cga_versors.jl`](#srcgeometrycga_versorsjl)
 - [`src/geometry/components.jl`](#srcgeometrycomponentsjl)
 - [`src/geometry/decoders.jl`](#srcgeometrydecodersjl)
 - [`src/geometry/models.jl`](#srcgeometrymodelsjl)
+- [`src/geometry/motion_models.jl`](#srcgeometrymotion_modelsjl)
+- [`src/geometry/motions.jl`](#srcgeometrymotionsjl)
 - [`src/geometry/pga.jl`](#srcgeometrypgajl)
 
 ## src/geometry/affine.jl
@@ -96,6 +99,37 @@ True if all principal angles between the directions are below the tolerance in r
     is_orthogonal_to(a::AffineSubspace, b::AffineSubspace, angle_tolerance = 1e-5)
 
 True if the smallest principal angle between the directions is π/2 up to the tolerance in radians.
+
+## src/geometry/calculus.jl
+
+Versors, blades and decoders of the geometric spaces for arguments with rates.
+
+### GeometryCalculus
+
+    GeometryCalculus(model, count)
+    GeometryCalculus(model, x)
+
+A geometric space whose versors, encoders and decoders accept arguments with rates along `count` directions, or along the directions of a tangent x.
+
+Positions and directions are vectors, plain or as a `VectorTangent` of the Euclidean space. Numbers and angles are plain or a
+`ScalarJet`. Blades are plain or a `SubspaceTangent`. Plain arguments count as constants. The functions have the names of the
+functions of the space.
+
+# Example
+
+```julia
+pga = PGaGeometricSpace(3)
+# How the point of a line nearest to the origin moves with a point of the line
+jacobian(p -> (g = GeometryCalculus(pga, p); decode_center(g, line(g, p, [0, 0, 1]))), SpaceVector(pga.euclidean, [1.0, 2.0, 5.0]))
+```
+
+### decode_ipns_hyper_plane
+
+    decode_ipns_hyper_plane(calculus, plane)
+
+Normal and distance of an IPNS hyperplane `n + δ e_∞` with rates, as a named tuple.
+
+The `CGaBladeComponents` of a hyperplane in the IPNS encoding. The centre is the point nearest to the probe point.
 
 ## src/geometry/cga.jl
 
@@ -1312,10 +1346,6 @@ The `CGaBladeComponents` of a sphere. A sphere of radius zero, that is, a point,
 
 Same function as above.
 
-### decode_ipns_hyper_plane
-
-The `CGaBladeComponents` of a hyperplane in the IPNS encoding. The centre is the point nearest to the probe point.
-
 ### decode_opns_hyper_plane
 
 The `CGaBladeComponents` of a hyperplane in the OPNS encoding. The centre is the point nearest to the probe point.
@@ -1642,6 +1672,130 @@ The Euclidean space ℝⁿ that the model describes. The attitudes and normals o
 
 The blade of ℝⁿ as a blade of the space of the model.
 
+## src/geometry/motion_models.jl
+
+Versors as Euclidean motions, and their velocity fields.
+
+### decode_motion
+
+    decode_motion(model, versor)
+
+The `EuclideanMotion` `x -> s R x + t` of a versor. A versor of a conformal space must keep `e_∞` up to a factor. The matrix R has the
+determinant −1 for an odd versor.
+
+### motion_versor
+
+    motion_versor(model, motion)
+
+The versor of a `EuclideanMotion`, the inverse of `decode_motion`. PGA has no scaling, so it needs the scaling factor 1.
+
+### with_velocity_field
+
+    with_velocity_field(model, versor, field)
+
+The `SimilitudeTangent` of a versor whose map moves the points with a `VelocityField`.
+
+### velocity_field
+
+    velocity_field(model, versor)
+
+The `VelocityField` of a versor with rates.
+
+### get_velocity
+
+    get_velocity(model, versor, direction = 1; in_body = false)
+
+The `RigidVelocity` of a moving body along a direction, from its versor with rates. The result is in the fixed frame, or in the frame of
+the body.
+
+### is_ideal
+
+    is_ideal(pga, blade)
+
+Whether the element lies at infinity: `e₀ ∧ X = 0`, so the blade has no finite point.
+
+### decode_center
+
+    decode_center(pga, flat, probe = origin)
+
+The point of a flat nearest to a probe point.
+
+### decode_attitude
+
+The weighted Euclidean attitude of a flat, the inverse of `flat`.
+
+### decode_flat
+
+Attitude and centre of a finite flat, as a named tuple. The centre is the point nearest to a probe point or to the origin.
+
+### decode_point
+
+The position of a finite point.
+
+### decode_direction
+
+The weighted direction of an ideal point, the inverse of `direction`.
+
+### decode_hyper_plane
+
+Unit normal, distance and weight of a finite hyperplane, for `weight · (n + δ e₀)`, as a named tuple.
+
+### decode_line_3d
+
+Direction, moment and weight of a finite line of the three-dimensional space, as a named tuple. The moment is `c × d` for a point c of the line.
+
+## src/geometry/motions.jl
+
+Velocities of moving points, and Euclidean motions with their rates.
+
+### EuclideanMotion
+
+    EuclideanMotion(rotation, translation, scaling_factor = 1)
+
+The map `x -> s R x + t`. See `decode_motion`.
+
+### VelocityField
+
+    VelocityField(linear, angular, scale, special)
+    VelocityField(n, p; linear, angular, scale, special)
+
+The velocity fields `v(y) = a + Ω y + λ y + ½|y|² b − (b·y) y` of p directions in n dimensions. `linear` and `special` are n×p matrices with a
+column for each direction, `angular` is a list of matrices and `scale` a vector. The second form fills the parts that are not given with zeros.
+
+### RigidVelocity
+
+    RigidVelocity(linear, angular, scale = 0)
+
+The velocity of a moving body: the velocity field `v(x) = a + Ω x + λ x`. `linear` is the velocity of the point at the origin, `angular` the
+skew-symmetric matrix Ω and `scale` the relative rate λ of the lengths. In three dimensions the field with λ = 0 is a screw. See
+`velocity_at`, `angular_speed`, `angular_velocity`, `pitch`, `axis_point` and `in_body`.
+
+### velocity_at
+
+The velocity of the point of a body that is at the position x now.
+
+### angular_speed
+
+`√(½ Σ Ωᵢⱼ²)`, the usual angular speed in two and three dimensions.
+
+### angular_velocity
+
+The vector ω with `Ω x = ω × x`, in three dimensions.
+
+### pitch
+
+The advance along the screw axis for each radian. It is infinite for a translation.
+
+### axis_point
+
+The point of the screw axis nearest to the origin.
+
+### in_body
+
+    in_body(velocity, motion)
+
+The same velocity in the coordinates of the body, whose position is a `EuclideanMotion`.
+
 ## src/geometry/pga.jl
 
 Projective geometric algebra: the C# class PGaGeometricSpace.
@@ -1734,7 +1888,7 @@ The Hodge dual of `flat`.
 
     reflection(pga, flat)
 
-The reflection in a flat of the model.
+The reflection in a finite flat of the model: in a plane, about a line, or in a point.
 
 ### motor_from_bivector
 

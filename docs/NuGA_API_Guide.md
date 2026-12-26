@@ -25,8 +25,11 @@ The code blocks of this guide form one program and run in the tests. A comment `
 13. [Quaternions, dual quaternions and linear maps](#13-quaternions-dual-quaternions-and-linear-maps)
 14. [Symmetry](#14-symmetry)
 15. [Signals](#15-signals)
-16. [Validations](#16-validations)
-17. [Performance and reproducibility](#17-performance-and-reproducibility)
+16. [Geometric calculus and fits](#16-geometric-calculus-and-fits)
+17. [Kalman filters](#17-kalman-filters)
+18. [Symmetric systems and polyphase signals](#18-symmetric-systems-and-polyphase-signals)
+19. [Validations](#19-validations)
+20. [Performance and reproducibility](#20-performance-and-reproducibility)
 
 ## 1. Overview
 
@@ -600,7 +603,107 @@ Signals.vv_convolve(samples, response).y                       # → [3 4 0; 1.5
 `planar_spectra` and `planar_spectra_dft` are Fourier transforms in a set of orthogonal planes, for example those that `invariant_planes(b)` finds for a
 bivector.
 
-## 16. Validations
+## 16. Geometric calculus and fits
+
+`NuGA.Calculus` differentiates functions of multivectors, and of vectors, bivectors, blades and similitudes in all space families. You write the function with the
+usual functions and operators. First derivatives are exact up to rounding, and there is no step size to choose.
+
+```julia
+using NuGA.Calculus, NuGA.Estimation
+x, a = Algebra.vector(ga, 1, 2, 2), Algebra.vector(ga, 0, 1, 0)
+string(differential(y -> y * y, x, a))                         # → "4"
+string(vector_derivative(y -> y, x))                           # → "3"
+corner = [1.0, 2, 3]
+b = bivector_from_outer_product(e3, [1, 0, 0], [0, 0, 1])
+differential(b -> map_vector(exp(b), corner), 0.5 * b, b)      # → [2.153322, 0, -2.315859]
+```
+
+| Topic | Names |
+|:--|:--|
+| numbers with derivatives | `ScalarJet`, `scalar_variable`, `scalar_from_rates`, `value`, `derivative` |
+| functions of multivectors | `differential`, `gradient`, `vector_derivative`, `divergence`, `curl`, `laplacian`, `adjoint_derivative`, `higher_differential` |
+| functions of objects of a space | `differential`, `gradient`, `jacobian`, `second_differential`; the argument is a `VectorTangent`, `BivectorTangent`, `SubspaceTangent` or `SimilitudeTangent` |
+| shortest paths of subspaces | `geodesic_logarithm`, `geodesic_exponential`, `parallel_transport`, `sectional_curvature` |
+| curved surfaces | `manifold_from_parametrization`, `manifold_from_equations`, `at`, `principal_curvatures`, `scalar_curvature` |
+| PGA and CGA with rates | `GeometryCalculus`, `get_velocity`, `decode_motion` |
+| fits | `fit_flat`, `fit_round`, `TransformationFit` with `fit_points`, `fit_lines`, `fit_planes`, `fit_spheres`; `least_squares` |
+
+## 17. Kalman filters
+
+`NuGA.Filtering` estimates moving objects from measurements with errors. The error of a motor is a bivector, so every estimate is again a motor.
+
+| State | Filter |
+|:--|:--|
+| vector with linear functions; exact measurements and an unknown start are allowed | `LinearKalmanFilter` |
+| rotation, rigid motion or similarity, from points, directions, lines, planes, spheres or poses | `KalmanFilter` with `MotorStates` and `MotorMeasurements` |
+| rotation, velocity, position, landmarks and sensor errors of a body with an inertial sensor | `InertialFilter` |
+| subspace that turns; circle or sphere | `KalmanFilter` with `SubspaceMotionStates` or `RoundStates` |
+| your own state and functions | `KalmanFilter` with `VectorStates`, `VersorStates`, `SubspaceStates`, `ProductStates` |
+
+```julia
+using NuGA.Filtering
+walk = LinearKalmanFilter([0.0, 0.0], unknown_covariance(2))
+update!(walk, [3.0], [1.0 0], 1.0)
+predict!(walk, [1 0.1; 0 1], 0.0)
+update!(walk, [3.2], [1.0 0], 1.0)
+walk.mean                                                      # → [3.2, 2]
+
+poses = MotorStates(pga)
+body = KalmanFilter(Gaussian(poses, G.translation(pga, zeros(3)), covariance_of(poses; linear = 1.0, angular = 0.7)))
+marks = [4.0 0 0 -3; 0 5 0 2; 0 0 3 1]                         # known points of the world
+update!(body, measured_points(MotorMeasurements(poses), marks, marks .- [1, 0, 0], 0.01)).is_accepted            # → true
+```
+
+The modes of `KalmanFilter` are `:iterated` (the default), `:single_step`, `:invariant`, `:unscented` and `:quadrature`. `smooth` gives the estimates of all times with all
+measurements. `steady_state(FilterStep(f, q, h, r))` solves the Riccati equation, `observability` says how well each state is seen, and `simulate` and `check_consistency`
+test whether the errors of a filter have the covariance that it reports. [`examples/10_kalman_filters.jl`](../examples/10_kalman_filters.jl) shows them together.
+
+**Wrong measurements.** With `loss = HuberLoss()` or `loss = StudentTLoss()`, a filter gives wrong measurements a small weight. Each object of a measurement, such as one
+marker, has its own weight. For plain numbers, `group_size` says how many in a row belong together. `HuberLoss` limits the influence of a wrong measurement, and with
+`StudentTLoss` a very distant one has almost none. A gate and a loss together are not allowed.
+
+**Unknown noise.** A `NoiseEstimate` takes the place of a noise covariance, and the filter improves it with each measurement. The structure is `:full`, `:diagonal`, `:scale` or
+a symmetry group. For recorded data, `fit_noise` finds the noise with the largest likelihood. A first guess that is much too small needs many measurements to grow, so
+start with a value that is too large.
+
+```julia
+# Two sensors measure the same number. One value of the third sample is wrong.
+samples = [[5.1, 4.9], [5.0, 5.1], [4.9, 9.0], [5.1, 5.0], [4.9, 5.1], [5.0, 4.9]]
+guess = NoiseEstimate(2, 1.0; structure = :scale)              # one unknown variance for both
+function run_all()
+    f = LinearKalmanFilter([0.0], unknown_covariance(1))
+    foreach(z -> update!(f, z, [1.0; 1.0;;], guess; loss = StudentTLoss(), group_size = 1), samples)
+    return f
+end
+fit = fit_noise(run_all, [guess])
+fit.is_converged                                               # → true
+fit.filter.mean                                                # → [5.00345]
+sqrt(noise_matrix(guess)[1])                                   # → 0.119645
+```
+
+`SymmetricKalmanFilter` and `RotatingFrameFilter` need known noise. `PolyphaseTracker` with unknown frequencies estimates it only with `fit_noise`.
+
+## 18. Symmetric systems and polyphase signals
+
+If a system does not change when its channels change places, its filters, covariances and stability tests split into small independent parts, the modes of the symmetry group.
+
+| Task | Names |
+|:--|:--|
+| modes of any group | `Symmetry.ModeDecomposition`, `Symmetry.blocks`, `Symmetry.projector` |
+| filter and steady state with one small problem for each mode | `SymmetricKalmanFilter`, `symmetric_steady_state` |
+| the symmetry of a covariance | `symmetry_shares`, `symmetry_test`, `estimate_symmetric_covariance`, `averaged_filter_report` |
+| sequences, harmonics and frequencies of a polyphase signal | `PolyphaseTracker`, `UncertainEllipse` |
+| systems that are constant in a turning frame | `RotatingFrameFilter` |
+| Wiener filters, and the frequency response of a Kalman filter | `wiener_filter`, `SteadyResponse` |
+| passivity and the safe unbalance | `Symmetry.StateSpaceModel`, `Symmetry.StabilityMargin` |
+
+```julia
+cells = Symmetry.ModeDecomposition(Symmetry.dihedral(6))
+length(cells.modes)                                            # → 4
+Symmetry.StabilityMargin([-1.0 20; 0 -1]).modes[1].margin      # → 0.049876
+```
+
+## 19. Validations
 
 The validations compare results with references in `BigFloat` arithmetic and check identities, for random objects in many spaces.
 
@@ -622,7 +725,7 @@ The names are `grassmann-`, `euclidean-`, `canonical-`, `sylvester-` and `witt-`
 `cross-representation`, `robustness`, `large-dimensions`, `pga`, `cga`, `algebra`, `linalg`, `signals` and `symmetry`. The program ends with exit code 1 if a
 check fails. To write your own check, see `Check` and `test_spaces` in the [reference](reference/validations.md).
 
-## 17. Performance and reproducibility
+## 20. Performance and reproducibility
 
 - Create a space once and reuse it. Types are concrete, so loops over blades and similitudes compile to specialised code.
 - To map many vectors, use a matrix of columns: `f(X)` or `map_column_vectors(f, X)`. If speed matters more than the last digits, compute `Matrix(f)` once

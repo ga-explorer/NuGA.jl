@@ -44,9 +44,9 @@ struct PhasorRung
     class_dimension::Int
 end
 
-"""The steps with cyclic shifts, from one real gain for each sequence (dimension n) to all complex linear maps (2n²)."""
+"""The steps with cyclic shifts, from the real circulant matrices (dimension n) to all complex linear maps (2n²)."""
 cyclic_rungs(n::Integer) = [
-    PhasorRung("one real gain per sequence", cyclic_phase_shift_with_quarter_turn_and_conjugation(n), n),
+    PhasorRung("real circulants", cyclic_phase_shift_with_quarter_turn_and_conjugation(n), n),
     PhasorRung("balanced circuits", cyclic_phase_shift_with_quarter_turn(n), 2n),
     PhasorRung("balanced widely linear", cyclic_phase_shift(n), 4n),
     PhasorRung("complex-linear", quarter_turn(n), 2n^2),

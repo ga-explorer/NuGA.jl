@@ -88,3 +88,6 @@ export AffineSubspace, CGaBladeComponents, CGaBladeKind, CGaGeometricSpace, Cano
     signed_radius, spherical_inversion, squared_radius, tangent_from_attitude, tangent_from_normal,
     to_global_coordinates, to_local_coordinates, transform, translate, translation, translation_from_points,
     transversion
+export EuclideanMotion, GeometryCalculus, RigidVelocity, VelocityField, angular_speed, angular_velocity, axis_point, decode_attitude, decode_center, decode_direction,
+    decode_flat, decode_hyper_plane, decode_line_3d, decode_motion, decode_point, get_velocity, in_body, is_ideal, motion_versor, pitch, velocity_at, velocity_field,
+    with_velocity_field

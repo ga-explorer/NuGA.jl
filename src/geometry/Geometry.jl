@@ -35,6 +35,10 @@ using LinearAlgebra
 using ..NuGA
 using ..NuGA: GeometryError, IdentityMetricSpace, as_vector, check_columns, check_vector, eye, thin_qr
 using ..NuGA.LinAlg: Quaternion, DualQuaternion, rotation_part, translation_vector
+using ..NuGA.Calculus
+using ..NuGA.Algebra: to_subspace
+using ..NuGA.Calculus: Tangent, constant_blade, from_frame, largest, rates_of, relative, scalar_and_rates
+import ..NuGA.Calculus: direction_count
 import ..NuGA: base_space, dimensions, distance, hodge_dual, is_orthogonal_to, is_same_subspace, project_vector, reflection,
     subspace_dimensions, to_local_coordinates, to_world_coordinates, tolerances
 # The same names in the other modules are the same functions, so the modules can be used together.
@@ -43,12 +47,15 @@ import ..NuGA.LinAlg: dual_line, dual_point, translation
 
 include("affine.jl")
 include("models.jl")
+include("motions.jl")
 include("pga.jl")
 include("rounds.jl")
 include("cga.jl")
 include("cga_versors.jl")
 include("components.jl")
 include("decoders.jl")
+include("motion_models.jl")
+include("calculus.jl")
 include("exports.jl")
 export UNDEFINED, DIRECTION, TANGENT, FLAT, ROUND
 

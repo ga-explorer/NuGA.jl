@@ -121,9 +121,16 @@ dual_flat(g::PGaGeometricSpace, center, attitude::Subspace, w::Real = 1.0) = hod
 """
     reflection(pga, flat)
 
-The reflection in a flat of the model.
+The reflection in a finite flat of the model: in a plane, about a line, or in a point.
 """
-reflection(g::PGaGeometricSpace, a::CanonicalSubspace) = similitude(g.space, basis_matrix(a))
+function reflection(g::PGaGeometricSpace, a::CanonicalSubspace)
+    grade(a) == 0 && return identity_similitude(g.space)
+    need_finite_blade(g, a)
+    # The reflections in the planes of the flat commute only if their Euclidean normals are orthogonal. The columns of the basis are orthogonal
+    # together with their e₀ entries, which is a different condition.
+    q = basis_matrix(a)
+    return similitude(g.space, q / thin_qr(q[1:end-1, :])[2])
+end
 
 """
     motor_from_bivector(pga, blade)

@@ -28,7 +28,7 @@ belongs to them.
 module Symmetry
 
 using LinearAlgebra
-using Random: AbstractRNG, default_rng
+using Random: AbstractRNG, MersenneTwister, default_rng
 using ..NuGA
 using ..NuGA: GeometryError, eye, fft, ifft
 import ..NuGA.Algebra: dimension, project
@@ -45,6 +45,8 @@ include("passivity.jl")
 include("polarization.jl")
 include("steered.jl")
 include("time_frequency.jl")
+include("modes.jl")
+include("causal.jl")
 include("exports.jl")
 export REAL, COMPLEX, QUATERNIONIC
 
