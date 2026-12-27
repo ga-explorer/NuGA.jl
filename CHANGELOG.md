@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.13.0
+
+This version has the capabilities of NuGApy 0.13.0 and NuGA.NET 0.13.0. It also has the additions of their version 0.12.0, which was not released for Julia.
+
+- **`NuGA.Outermorphisms`**: `Outermorphism` is a linear map between two quadratic spaces, for vectors, blades, bivectors, multivectors and derivatives. There are
+  constructors for similitudes, reflections, projections, frames, embeddings, direct sums and changes of coordinates, and an adjoint for the metrics of both spaces.
+- **Decompositions**: `singular_value_decomposition`, `polar_decomposition`, `pseudoinverse`, `low_rank_approximation`, `condition_number`.
+- **Flows**: `OuterDerivation` with `exp`, `rate_of` and `commutator`, and `log`, `fractional_power` and `interpolate` for maps.
+- **Classification and invariants**: `is_automorphism`, `is_isometry`, `is_similitude` and 15 more tests, `classify`, `det`, `sign_and_log_determinant`, `adjugate`,
+  `volume_factor`, `characteristic_coefficients`, `symmetric_part`, `skew_bivector`, `restrict`.
+- **Conversion to similitudes**: `to_similitude` works for one space, and for two spaces with the same metric matrix. `nearest_similitude` gives the closest one.
+- **`NuGA.Geometry`**: `affine_map`, `homography`, `pinhole_camera` and `motor_map` for PGA, with `camera_parameters`.
+- **`NuGA.Estimation`**: `fit_outermorphism` and `fit_projective_map` find linear maps, affine maps, homographies and cameras from points and lines, with robust losses
+  and the uncertainty of the result.
+- **`NuGA.Filtering`**: camera measurements of points and lines for the poses of a Kalman filter. **`NuGA.Symmetry`**: `plane_outermorphism` of a Clarke transform.
+- A new tutorial script, `examples/11_outermorphisms.jl`, and new chapters of both guides.
+- `NuGA.Algebra` still has its own type `Outermorphism` for full multivectors. If you use both modules, write the name of the module before it.
+
 ## 0.11.0
 
 This version has the capabilities of NuGApy 0.11.0 and NuGA.NET 0.11.0.

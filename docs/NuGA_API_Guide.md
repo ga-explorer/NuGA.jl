@@ -48,6 +48,7 @@ The storage grows with n², not with 2ⁿ, so spaces with hundreds of dimensions
 |:--|:--|:--|
 | `NuGA` | spaces, blades, bivectors, similitudes, coordinate changes | `src/spaces`, `subspaces`, `bivectors`, `similitudes`, `converters` |
 | `NuGA.Geometry` | affine subspaces, PGA, CGA | `src/geometry` |
+| `NuGA.Outermorphisms` | linear maps between two spaces | `src/outermorphisms` |
 | `NuGA.Algebra` | multivectors with sums of any grades | `src/algebra` |
 | `NuGA.LinAlg` | quaternions, dual quaternions, maps given by planes and directions | `src/linalg` |
 | `NuGA.Symmetry` | operators on signals that commute with a symmetry group | `src/symmetry` |
@@ -738,3 +739,44 @@ check fails. To write your own check, see `Check` and `test_spaces` in the [refe
   library. Decompositions come from LAPACK: singular vectors and eigenvectors can differ between machines by a sign or a rotation inside a repeated eigenspace.
   Compare subspaces, not basis columns.
 - `Random.seed!` or an explicit generator makes random objects repeatable for one version of Julia.
+
+## 21. Linear maps between spaces
+
+`NuGA.Outermorphisms` has the type `Outermorphism`, a linear map `x ↦ A x` between two quadratic spaces. It maps blades with `f(a ∧ b) = f(a) ∧ f(b)`. Use it for maps between
+spaces of different dimensions or metrics, and for maps that are not similitudes. For rotations and motors, `Similitude` is more accurate and has more functions.
+
+```julia
+using NuGA.Outermorphisms
+input, output = from_signature(3, 1), EuclideanQuadraticSpace(3)
+f = Outermorphisms.Outermorphism(input, output, [1 0 0 1; 0 2 0 0; 0 0 1 1])
+f([1, 2, 3, 4])                                                # → [5, 4, 7]
+rank(f), grade(kernel(f))                                      # → (3, 1)
+inner_product(output, f([1, 2, 3, 4]), [1, -1, 2])             # → 15
+inner_product(input, [1, 2, 3, 4], adjoint(f)([1, -1, 2]))     # → 15
+
+stretch = Outermorphisms.Outermorphism(EuclideanQuadraticSpace(2), [1.2 0.5; 0 0.9])
+singular_value_decomposition(stretch).singular_values          # → [1.3709, 0.7878]
+is_rotation(polar_decomposition(stretch).isometry)             # → true
+tr(log(stretch)), log(det(stretch))                            # → (0.07696, 0.07696)
+```
+
+| Topic | Names |
+|:--|:--|
+| constructors | `Outermorphism`, `from_images`, `from_frames`, `from_similitude`, `from_bivector`, `identity_outermorphism`, `scaling_outermorphism`, `coordinate_selection`, `coordinate_embedding`, `subspace_embedding`, `change_of_coordinates`, `direct_sum` |
+| reflections and projections | `hyperplane_reflection`, `hyperplane_projection`, `subspace_reflection`, `subspace_projection`, `subspace_rejection` |
+| images | `f(x)` for a vector, blade, bivector, multivector or a tangent; `map_hyperplane_normal`, `map_dual_subspace`, `pull_back` |
+| operations | `f * g`, `inv`, `f^k`, `transpose`, `adjoint`, `inverse_transpose`, `inverse_adjoint`, `compound_matrix`, `restrict` |
+| properties | `rank`, `kernel`, `image`, `det`, `sign_and_log_determinant`, `adjugate`, `volume_factor`, `tr`, `characteristic_coefficients`, `symmetric_part`, `skew_part`, `skew_bivector`, `get_invariant_eigenspaces` |
+| classification | `classify`, `is_automorphism`, `is_isometry`, `is_similitude`, `is_rotation`, `is_scaling`, `is_projection`, `is_orthogonal_projection`, `is_involution`, `is_self_adjoint`, `is_skew_adjoint`, `is_normal`, … |
+| conversion | `to_similitude`, `try_to_similitude`, `nearest_similitude`, `get_similarity_factor` |
+| decompositions | `singular_value_decomposition`, `polar_decomposition`, `pseudoinverse`, `low_rank_approximation`, `condition_number`, `largest_gain` |
+| flows | `log`, `fractional_power`, `interpolate`; `OuterDerivation` with `exp`, `rate_of`, `commutator`, `generates_isometries` |
+| PGA (`NuGA.Geometry`) | `affine_map`, `homography`, `pinhole_camera`, `motor_map`, `map_points`, `map_flat`, `pull_back_flat`, `center`, `linear_part`, `camera_parameters` |
+| fits (`NuGA.Estimation`) | `fit_outermorphism`, `fit_projective_map`, `point_covariance` |
+
+- `to_similitude` also works for a map between two spaces if they have the same metric matrix. Otherwise it throws an error, and `try_to_similitude` returns `nothing`.
+- In a space with an indefinite metric, some maps have no singular value decomposition or no polar decomposition. In PGA, whose metric is degenerate, use `linear_part`.
+- Not every map has a real logarithm: a reflection has none.
+- `NuGA.Algebra` has another type `Outermorphism`, for multivectors of one algebra. Write the name of the module before it if you use both.
+
+[`examples/11_outermorphisms.jl`](../examples/11_outermorphisms.jl) has more examples, with a camera that is found from measured points.

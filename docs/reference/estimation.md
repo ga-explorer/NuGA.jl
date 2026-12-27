@@ -4,6 +4,7 @@ Written by `docs/make_reference.jl` from the docstrings.
 
 - [`src/estimation/fitted_objects.jl`](#srcestimationfitted_objectsjl)
 - [`src/estimation/least_squares.jl`](#srcestimationleast_squaresjl)
+- [`src/estimation/linear_maps.jl`](#srcestimationlinear_mapsjl)
 - [`src/estimation/transformations.jl`](#srcestimationtransformationsjl)
 
 ## src/estimation/fitted_objects.jl
@@ -70,6 +71,68 @@ Minimise `½ |r(x)|²`.
 `evaluate(x, with_rates)` returns the residuals r and, if asked, their Jacobian matrix for small steps d of `move(x, d)` from `d = 0`; otherwise
 `nothing`. The method stops when the Jacobian can explain only the fraction `tolerance` of the residuals. `size` is the size of the numbers whose
 difference is r. Residuals of `1e-14 · size` count as zero.
+
+## src/estimation/linear_maps.jl
+
+Fits of linear maps, affine maps, homographies and cameras to measured points and lines.
+
+### MapFitResult
+
+    MapFitResult
+
+A fitted map and its uncertainty, from `fit_outermorphism` or `fit_projective_map`.
+
+- `map`: the `Outermorphism` or the `PGaProjectiveMap`. The matrix of a homography or a camera has the norm 1, and the depths of the
+  points are positive.
+- `covariance`: the covariance of the numbers of the matrix, row by row. It is singular if the matrix has fixed numbers or a fixed norm. It holds NaN if
+  the data have no redundancy and no standard deviation was given.
+- `residuals`: the differences between the image of each source point and its target, one column for each point.
+- `line_residuals`: the distances of the two measured points of each line from the image of the source line, one column for each line.
+- `weights`: the weights of the robust loss, first for the points and then for the lines. A wrong measurement has a weight near 0.
+- `standard_deviation`: that of a measured number with the weight 1: the given one, or the one that the residuals show.
+- `is_converged`, `iterations`
+
+`fit_error``(result)` is the root of the sum of the squared residuals, without weights.
+
+### point_covariance
+
+    point_covariance(result::MapFitResult, x)
+
+The covariance of the image of an exact point, because of the uncertainty of the map.
+
+### fit_outermorphism
+
+    fit_outermorphism(input_space, source, target, output_space = input_space; weights = nothing, loss = nothing, standard_deviation = nothing,
+                      start_count = 200, max_iterations = 100, tolerance = 1e-10)
+
+The linear map that takes the vectors `source` to `target` with the smallest errors, as a `MapFitResult`. The vectors are the columns of
+matrices, or lists.
+
+The errors are differences of coordinates in the output space. See `fit_projective_map` for the options.
+
+### fit_projective_map
+
+    fit_projective_map(input_space, output_space = input_space; points = nothing, lines = nothing, weights = nothing, line_weights = nothing,
+                       is_affine = false, loss = nothing, standard_deviation = nothing, start_count = 200, max_iterations = 100, tolerance = 1e-10)
+
+The affine map, homography or camera with the smallest errors for measured points and lines, as a `MapFitResult`.
+
+The spaces are two `PGaGeometricSpace`. The map is a homography if they have the same dimension, and a camera if the output space has one
+dimension less. With `is_affine` it is an affine map between any two spaces.
+
+- `points` is a pair `source => target` of matrices with one point in each column, or of lists.
+- `lines` is a pair of lists, which hold two points `(a, b)` of each line. The measured points of a line need not be the images of the given ones. Lines
+  need a plane as the output space.
+- The errors are distances in the output space. Without a `loss`, all errors have a normal distribution. A loss of `NuGA.Filtering`, such as
+  `StudentTLoss()`, limits the influence of wrong measurements. The fit then starts from `start_count` small sets of the data and takes the best one.
+- `standard_deviation` is the one of a measured number with the weight 1. If it is not given, the fit estimates it from the residuals.
+
+# Example
+
+```julia
+result = fit_projective_map(PGaGeometricSpace(3), PGaGeometricSpace(2); points = x => image, loss = StudentTLoss())
+camera_parameters(result.map).calibration
+```
 
 ## src/estimation/transformations.jl
 

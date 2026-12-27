@@ -139,7 +139,12 @@ function whitening(p::Covariance)
     return (LowerTriangular(root) \ Matrix(rest)) ./ sizes'
 end
 
-"""The covariance of `F x`."""
+"""
+    propagate(P::Covariance, F)
+
+The covariance of `F x`, for a matrix F or an [`Outermorphism`](@ref).
+"""
+propagate(p::Covariance, f::Outermorphism) = propagate(p, map_matrix(f))
 function propagate(p::Covariance, f::AbstractMatrix)
     unknown = f * p.unknown
     if !isempty(unknown)

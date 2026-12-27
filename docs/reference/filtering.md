@@ -169,7 +169,9 @@ A matrix W with `|W e|² = e' P⁻¹ e`. It has no rows for unknown directions, 
 
 ### propagate
 
-The covariance of `F x`.
+    propagate(P::Covariance, F)
+
+The covariance of `F x`, for a matrix F or an `Outermorphism`.
 
 ### join_covariances
 
@@ -760,7 +762,7 @@ The Kalman filter for the pose of a moving body, as a versor of PGA or CGA.
 The ready measurements for a versor X that takes the coordinates of a body to those of the world.
 
 The functions are `measured_points`, `measured_directions`, `measured_planes`, `measured_lines`,
-`measured_spheres`, `points_on_planes` and `measured_motor`. The option `seen_from` says where the sensor is: a sensor on the
+`measured_spheres`, `points_on_planes`, `measured_camera_points`, `measured_camera_lines` and `measured_motor`. The option `seen_from` says where the sensor is: a sensor on the
 `:body` measures known objects of the world, and a sensor in the `:world` measures known objects of the body. The objects are the columns of matrices or
 vectors of vectors. `noise` is the covariance of the numbers of one object, or of all numbers, in the order of the description.
 A robust loss gives each object its own weight.
@@ -794,6 +796,24 @@ Measured points that belong to known planes `n·x = δ`, such as the points of a
 
 `points_of` is the frame of the points, and the planes belong to the other one. The number of an object is the distance from the plane, and `noise` is its
 variance.
+
+### measured_camera_points
+
+    measured_camera_points(measurements, camera, points, measured, noise; seen_from = :body)
+
+The image points of known points, seen by a camera.
+
+`camera` is a `PGaProjectiveMap`, or its matrix P, and takes the coordinates of the sensor frame to the image. `noise` is the covariance of an image
+point. Leave out points behind the camera, because P cannot tell them from the ones in front of it. NaN means that a number is missing.
+
+### measured_camera_lines
+
+    measured_camera_lines(measurements, camera, points, directions, measured_starts, measured_ends, noise; seen_from = :body)
+
+The images of known lines of the three-dimensional space, seen by a camera.
+
+A measured line is given by two of its points, such as the ends of a segment that a line detector found. They need not be the images of special points of
+the known line. The numbers of an object are the distances of the two points from the image of the known line, and `noise` is their covariance.
 
 ### measured_motor
 

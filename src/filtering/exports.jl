@@ -14,6 +14,7 @@ export FilterStep, ObservabilityResult, SteadyState, apply_steps, covariance_bla
 export VersorStates, MotorStates, SubspaceStates, SubspaceMotionStates, ProductStates, with_side, adjoint_matrix, commutator_matrix, change_bivector,
     change_coordinates, change_versor, versor_change, change_of, covariance_of, velocity_of, aligned
 export KalmanFilter, StateMeasurement, predict_with!, fuse
+export measured_camera_points, measured_camera_lines
 export MotorMeasurements, measured_points, measured_directions, measured_planes, measured_lines, measured_spheres, points_on_planes, measured_motor,
     predict_velocity!, predict_motion!
 export ExtendedPoseStates, ExtendedPoseMeasurements, InertialFilter, encode_pose, decode_pose, inertial_step, inertial_prediction, measured_pose,

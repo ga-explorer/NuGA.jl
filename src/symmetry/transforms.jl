@@ -104,6 +104,20 @@ struct ClarkeTransform
 end
 Base.show(io::IO, c::ClarkeTransform) = print(io, "ClarkeTransform(", c.phases, ")")
 analyze(c::ClarkeTransform, u::AbstractVecOrMat) = c.matrix * u
+"""
+    plane_outermorphism(c::ClarkeTransform, pairs = 1:c.pair_count)
+
+The reduced transform from the n channels to the planes of some sequence pairs k.
+
+It is an [`Outermorphism`](@ref) between Euclidean spaces with the two rows cosₖ, sinₖ for each pair, so it also maps bivectors, such as the
+voltage-current bivector u ∧ i. The rows are orthonormal. The components it leaves out are lost.
+"""
+function plane_outermorphism(c::ClarkeTransform, pairs = 1:c.pair_count)
+    !isempty(pairs) && allunique(pairs) && all(in(1:c.pair_count), pairs) ||
+        throw(ArgumentError("Expected different pairs from 1 to $(c.pair_count)."))
+    rows = reduce(vcat, [[2k, 2k + 1] for k in pairs])
+    return Outermorphism(EuclideanQuadraticSpace(c.phases), EuclideanQuadraticSpace(length(rows)), c.matrix[rows, :])
+end
 
 """
     PlaneTransfer

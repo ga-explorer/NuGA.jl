@@ -1438,6 +1438,15 @@ The usual name of the sequence k: `:zero`, `:positive`, `:negative`, `:alternati
 The generalised Clarke matrix: a real orthogonal matrix with the rows zero sequence, cos₁, sin₁, cos₂, sin₂, …, and for even n the
 alternating sequence.
 
+### plane_outermorphism
+
+    plane_outermorphism(c::ClarkeTransform, pairs = 1:c.pair_count)
+
+The reduced transform from the n channels to the planes of some sequence pairs k.
+
+It is an `Outermorphism` between Euclidean spaces with the two rows cosₖ, sinₖ for each pair, so it also maps bivectors, such as the
+voltage-current bivector u ∧ i. The rows are orthonormal. The components it leaves out are lost.
+
 ### PlaneTransfer
 
     PlaneTransfer

@@ -446,7 +446,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <div class="quoteblock abstract">
 <div class="title">Abstract</div>
 <blockquote>
-This document is the mathematical reference of NuGA.jl, a Julia package for computing with real quadratic spaces of arbitrary signature. A quadratic space of dimension \(n\) is \(R^n\) equipped with a symmetric, possibly singular metric matrix \(M\); the library realises Euclidean, anti-Euclidean, semi-Euclidean, Minkowski, Lorentzian, Galilean, and Witt-layout metrics as special cases. The paper develops the underlying theory in full: the classification of metrics by Sylvester&#8217;s law of inertia and the Witt reduction; the isometry group \(O(M)\), its Lie algebra \(o(M)\) of metric-skew generators, and the exponential image; blades as weighted subspace representatives, with their geometric algebra products, involutions, and duality; bivectors as skew coefficient matrices forming the Lie algebra of the isometry group; and similitudes as scaled versors, i.e. products of reflections. It then states every algorithm the library implements, with its numerical tolerances and its leading computational cost: real Schur spectral analysis with eigenvalue clustering, factorisation of isometries into reflections, closed-form and generic plane exponentials, logarithms of isometries with a degenerate radical, the exp-image test for indefinite metrics, determinant-scaled Newton iteration for optimal frame maps, metric Gram–Schmidt orthogonalisation, and the Sylvester and Witt coordinate reductions that turn each metric-specific computation into a conjugation of a canonical one. Compensated and error-free kernels are treated as first-class numerical objects. A final part builds Euclidean geometry on top of the quadratic spaces: projective geometric algebra (PGA) over the Galilean metric, conformal geometric algebra (CGA) in a canonical and a Witt layout, and affine subspaces; it gives the encodings of points, flats, rounds, and tangents, their classification and decoding, and the versors of the conformal group. The last part covers full multivectors in any metric, symmetry classes of operators on vector-valued signals, and quaternions and dual quaternions. The companion API guide documents the package and its public types and functions.
+This document is the mathematical reference of NuGA.jl, a Julia package for computing with real quadratic spaces of arbitrary signature. A quadratic space of dimension \(n\) is \(R^n\) equipped with a symmetric, possibly singular metric matrix \(M\); the library realises Euclidean, anti-Euclidean, semi-Euclidean, Minkowski, Lorentzian, Galilean, and Witt-layout metrics as special cases. The paper develops the underlying theory in full: the classification of metrics by Sylvester&#8217;s law of inertia and the Witt reduction; the isometry group \(O(M)\), its Lie algebra \(o(M)\) of metric-skew generators, and the exponential image; blades as weighted subspace representatives, with their geometric algebra products, involutions, and duality; bivectors as skew coefficient matrices forming the Lie algebra of the isometry group; similitudes as scaled versors, i.e. products of reflections; and outermorphisms, the linear maps between two spaces. It then states every algorithm the library implements, with its numerical tolerances and its leading computational cost: real Schur spectral analysis with eigenvalue clustering, factorisation of isometries into reflections, closed-form and generic plane exponentials, logarithms of isometries with a degenerate radical, the exp-image test for indefinite metrics, determinant-scaled Newton iteration for optimal frame maps, metric Gram–Schmidt orthogonalisation, and the Sylvester and Witt coordinate reductions that turn each metric-specific computation into a conjugation of a canonical one. Compensated and error-free kernels are treated as first-class numerical objects. A final part builds Euclidean geometry on top of the quadratic spaces: projective geometric algebra (PGA) over the Galilean metric, conformal geometric algebra (CGA) in a canonical and a Witt layout, and affine subspaces; it gives the encodings of points, flats, rounds, and tangents, their classification and decoding, and the versors of the conformal group. The last part covers full multivectors in any metric, symmetry classes of operators on vector-valued signals, and quaternions and dual quaternions. The companion API guide documents the package and its public types and functions.
 </blockquote>
 </div>
 </div>
@@ -1832,13 +1832,440 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect1">
-<h2 id="sec-algorithms">6. Algorithms and numerical methods</h2>
+<h2 id="sec-outermorphisms">6. Outermorphisms between quadratic spaces</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>This section covers linear maps that need not be similitudes. Let \(V\) and \(W\) be quadratic spaces with the dimensions \(n\) and \(m\) and the metric matrices \(M_V\) and \(M_W\), and let \(A\) be a \(m\times n\) matrix. No relation between \(A\) and the metrics is assumed.</p>
+</div>
+<div class="sect2">
+<h3 id="definition_and_images">6.1. Definition and images</h3>
+<div class="paragraph">
+<p>The <strong>outermorphism</strong> of \(x\mapsto Ax\) is the linear map of multivectors with</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[f(x)=A\,x,\qquad f(a\wedge b)=f(a)\wedge f(b),\qquad f(1)=1.\]
+</div>
+</div>
+<div class="paragraph">
+<p>On grade \(k\) its matrix is the <strong>compound matrix</strong> \(C_k(A)\) of all \(k\times k\) minors. The Cauchy-Binet formula \(C_k(BA)=C_k(B)\,C_k(A)\) says that the composition of two maps is the composition of their outermorphisms. If \(m=n\), the pseudoscalar \(I\) satisfies \(f(I)=\det(A)\,I\).</p>
+</div>
+<div class="paragraph">
+<p><strong>Blades.</strong> A blade is stored as a weight \(w\) and an orthonormal basis \(Q\). Its image is \(w\,(Aq_1)\wedge \cdots \wedge (Aq_k)\). With a factorisation \(AQ=Q'T\), where \(Q'\) has orthonormal columns and \(T\) is triangular, this is the blade with the basis \(Q'\) and the weight \(w\det T\). If \(AQ\) has a rank below \(k\), the image is zero. If \(A\) has full column rank, no blade maps to zero, so the library then does not test the rank of \(AQ\).</p>
+</div>
+<div class="paragraph">
+<p><strong>Bivectors.</strong> The image of a bivector with the coefficients \(C\) has the coefficients \(A\,C\,A^T\), and rounding errors that are not skew-symmetric are removed.</p>
+</div>
+<div class="paragraph">
+<p><strong>Tangents.</strong> If \(X\) changes at the rate \(\dot X\), its image changes at the rate \(f(\dot X)\), because \(f\) is linear. The same holds for the rate of a blade in factored form.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="adjoint_transpose_and_normals">6.2. Adjoint, transpose and normals</h3>
+<div class="paragraph">
+<p>The <strong>adjoint</strong> \(\bar f\) moves the map to the other side of the inner product:</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[\langle f(X),Y\rangle_W=\langle X,\bar f(Y)\rangle_V,\qquad \bar A=M_V^{-1}A^T\,M_W.\]
+</div>
+</div>
+<div class="paragraph">
+<p>It is the transpose only if both metrics are Euclidean, and it does not exist if \(M_V\) is singular. The transpose \(A^T\) exists in every metric, and maps the coefficients of a linear function on \(W\) to those of its pull-back on \(V\).</p>
+</div>
+<div class="paragraph">
+<p>A hyperplane with the normal \(n\) has the points \(\langle n,x\rangle=0\). For an invertible \(A\), the image of the hyperplane has the normal \(\bar f^{-1}(n)\), with the matrix \(M_W^{-1}A^{-T}M_V\), and not \(f(n)\). Dual blades map in the same way. Only for an isometry are both the same.</p>
+</div>
+<div class="paragraph">
+<p><strong>Pull-back.</strong> The vectors whose image lies in a subspace \(B\) of \(W\) form the subspace \(f^{-1}(B)\), also if \(A\) has no inverse. With the Hodge dual \(\star\), which uses no metric, the library computes it as</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[\star f^{*}(B)=f_{A^T}(\star B).\]
+</div>
+</div>
+<div class="paragraph">
+<p>It contains the kernel of \(A\). For a square matrix the result is \(\det(A)\,A^{-1}(B)\). It is zero if \(B\) and the image of \(A\) together do not span \(W\).</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="special_maps">6.3. Special maps</h3>
+<div class="ulist">
+<ul>
+<li>
+<p>A similitude has the matrix \(sR\). A map is a similarity if \(A^T\,M_W\,A=s^2M_V\) for some \(s&gt;0\), and an isometry for \(s=1\). Here \(A\) need not be square.</p>
+</li>
+<li>
+<p>The reflection in the hyperplane with the normal \(n\) is \(x-2\langle x,n\rangle n/\langle n,n\rangle\), and the projection on it is \(x-\langle x,n\rangle n/\langle n,n\rangle\).</p>
+</li>
+<li>
+<p>If \(P\) is the metric projection on a subspace that is not null, then \(1-P\) is the rejection and \(2P-1\) is the reflection that keeps the subspace.</p>
+</li>
+<li>
+<p>Between two representations of one metric, such as the canonical and the Witt layout, the isometry goes through the canonical coordinates of both.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect2">
+<h3 id="principal_directions_and_polar_decomposition">6.4. Principal directions and polar decomposition</h3>
+<div class="paragraph">
+<p>If both metrics are positive definite, there are vectors \(v_i\) of \(V\) and \(u_i\) of \(W\), orthonormal in the metric of their space, with</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[f(v_i)=s_i\,u_i,\qquad s_1\ge s_2\ge \cdots\ge 0.\]
+</div>
+</div>
+<div class="paragraph">
+<p>The numbers \(s_i\) are the stretches of the map. With coordinates in orthonormal bases, \(\hat A=T_W\,A\,T_V^{-1}\), this is the usual singular value decomposition of \(\hat A\), and \(s_i^2\) are the eigenvalues of \(\bar f f\). Because \(f(v_1\wedge \cdots \wedge v_k)=s_1\cdots s_k\;u_1\wedge \cdots \wedge u_k\), the unit \(k\)-blade that grows most is the one of the first \(k\) vectors, and no unit \(k\)-blade grows by more than \(s_1\cdots s_k\).</p>
+</div>
+<div class="paragraph">
+<p><strong>Polar decomposition.</strong> The map is a stretch followed by an isometry, or the isometry followed by another stretch:</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[f=U S=S'U,\qquad S=\sum_i s_i\,v_i\,\bar v_i,\qquad U=\sum_i u_i\,\bar v_i,\qquad S=\bar S,\quad S'=U S\,\bar U .\]
+</div>
+</div>
+<div class="paragraph">
+<p>Here \(\bar v\) is the linear function \(x\mapsto\langle v,x\rangle\). If \(m&lt;n\), \(U\) keeps the inner products of the vectors orthogonal to the kernel. Of all isometries, \(U\) is the nearest one to \(f\). The nearest similitude, with the smallest sum \(\sum_i\Vert f(e_i)-s\,R\,e_i\Vert^2\) over an orthonormal basis, is \(R=U\) and \(s=\operatorname{tr}(S)/n\).</p>
+</div>
+<div class="paragraph">
+<p>For other metrics that are not degenerate, a polar decomposition with \(S^2=\bar f f\) exists if \(f\) is invertible and \(\bar f f\) has no eigenvalue that is negative or zero. Newton&#8217;s method finds it without a square root:</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[U_0=f,\qquad U_{j+1}=\tfrac12\bigl(\gamma_j U_j+\gamma_j^{-1}\,\bar U_j^{-1}\bigr),\qquad S=\bar U f .\]
+</div>
+</div>
+<div class="paragraph">
+<p>The factor \(\gamma_j\) makes the determinants equal and saves steps far from the solution. If the method does not converge to an isometry and a stretch with positive eigenvalues, the library reports that there is no decomposition. A metric with a null vector, as in PGA, has neither of these decompositions. For an affine map use its linear part.</p>
+</div>
+<div class="paragraph">
+<p><strong>Pseudoinverse and low rank.</strong> The pseudoinverse takes \(y\) to the shortest \(x\) for which \(\Vert f(x)-y\Vert\) is smallest:</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[f^{+}=\sum_{s_i&gt;0}s_i^{-1}\,v_i\,\bar u_i .\]
+</div>
+</div>
+<div class="paragraph">
+<p>Both lengths belong to the metrics. If the metric of the measurements is the inverse of their covariance, the pseudoinverse therefore gives the weighted least squares solution. The sum over the first \(r\) terms of \(f=\sum_i s_i u_i\bar v_i\) is the nearest map of rank \(r\), with the error \(s_{r+1}\). The same truncation in the pseudoinverse suppresses the noise in directions that the measurements hardly show.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="determinant_volumes_and_invariants">6.5. Determinant, volumes and invariants</h3>
+<div class="paragraph">
+<p>If the dimensions are equal, \(f(I)=\det(A)\,I'\) for the pseudoscalars of the coordinates. The metric volume of a subspace with the basis \(Q\) changes by the factor</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[\sqrt{\left|\frac{\det(Q^TA^TM_WA\,Q)}{\det(Q^TM_VQ)}\right|}.\]
+</div>
+</div>
+<div class="paragraph">
+<p>The adjugate is the matrix with \(A\operatorname{adj}(A)=\det(A)\,1\). It also exists for a singular map, and its transpose maps the coefficients of hyperplanes up to a factor.</p>
+</div>
+<div class="paragraph">
+<p>For an operator, the traces \(c_k=\operatorname{tr}C_k(A)\) of the map on \(k\)-vectors do not depend on the coordinates. They are the coefficients in</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[\det(1+t A)=\sum_{k=0}^{n}c_k\,t^k,\qquad c_0=1,\quad c_1=\operatorname{tr}A,\quad c_n=\det A .\]
+</div>
+</div>
+<div class="paragraph">
+<p>The library finds them from the eigenvalues and not from the minors, whose number grows like \(2^{2n}\).</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="classification">6.6. Classification</h3>
+<div class="paragraph">
+<p>With \(B=A^TM_WA\), a map is a similarity if \(B=s^2M_V\) for some \(s&gt;0\), and an isometry if \(s=1\). The spaces can be different for these two. The other classes need equal metric matrices, \(M_V=M_W\), also if the space classes are not the same:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>an <strong>automorphism</strong> of the vector space is any invertible map,</p>
+</li>
+<li>
+<p>a <strong>similitude</strong> is an invertible similarity. In a metric that is not degenerate it is a product of reflections and a scaling, so it has a versor. A <strong>rotation</strong> is the case \(s=1\), \(\det A=1\).</p>
+</li>
+<li>
+<p>A <strong>scaling</strong> is \(c\cdot 1\), and the <strong>identity</strong> the case \(c=1\).</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>For an operator the library also tests \(A^2=A\) (projection), \(A^2=1\) (involution), \(\bar f=f\), \(\bar f=-f\) and \(f\bar f=\bar f f\). A projection is orthogonal if it is self-adjoint. All tests are relative to the size of the matrix, and they share the matrix \(B\) and the determinant.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="derivations_and_flows">6.7. Derivations and flows</h3>
+<div class="paragraph">
+<p>The <strong>derivation</strong> of an operator \(D\) is the linear map of multivectors with</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[D(a\wedge b)=D(a)\wedge b+a\wedge D(b),\qquad D(1)=0 .\]
+</div>
+</div>
+<div class="paragraph">
+<p>It is the velocity of a flow. If all vectors move by \(\dot x=Dx\), every multivector moves by \(\dot X=D(X)\), and \(f_t=e^{tD}\) is the outermorphism that moves it by the time \(t\). On bivectors, \(D(C)=DC+CD^T\). The pseudoscalar changes at the rate \(D(I)=\operatorname{tr}(D)\,I\), so \(\det e^{D}=e^{\operatorname{tr}D}\). The rate of a blade is not a blade in general. The library returns it as the motion of an orthonormal basis and the relative rate of the weight, the same form as for all derivatives of blades.</p>
+</div>
+<div class="paragraph">
+<p>In a metric that is not degenerate, \(D=S+K\) with the self-adjoint part \(S=\tfrac12(D+\bar D)\) and the skew-adjoint part \(K(x)=B\cdot x\). For the velocity gradient of a fluid, \(S\) is the rate of strain and the bivector \(B\) is the angular velocity. If \(S=0\), the flow is the rotation \(e^{tB}\) of the bivector.</p>
+</div>
+<div class="paragraph">
+<p><strong>Exponential.</strong> The library scales \(D\) to a 1-norm of at most 2, takes the Padé approximation of degree 13 and squares the result. Some known implementations scale less. For norms between 3 and 20 they lost up to three digits in our tests.</p>
+</div>
+<div class="paragraph">
+<p><strong>Logarithm.</strong> Every invertible map without negative real eigenvalues has one real logarithm whose eigenvalues have imaginary parts between \(-\pi\) and \(\pi\). The library uses it for</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[f^{p}=e^{p\log f},\qquad f_t=f\,e^{t\log(f^{-1}g)}\quad(0\le t\le 1).\]
+</div>
+</div>
+<div class="paragraph">
+<p>The second formula joins two maps by a path that depends only on the maps and not on the coordinates. A map with a negative determinant has no real logarithm. For a similitude, the logarithm of the similitude also covers rotations by 180°.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="restriction_and_direct_sum">6.8. Restriction and direct sum</h3>
+<div class="paragraph">
+<p>Let \(E\) be an isometry from a small space onto a subspace that is not null. Then \(f\circ E\) is the restriction of \(f\) to the subspace, and \(\bar E\circ f\) is the part of the images in a subspace of the output space. The direct sum of two maps has the block diagonal matrix, and it needs spaces whose metric matrices have the same blocks.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="affine_maps_homographies_and_cameras">6.9. Affine maps, homographies and cameras</h3>
+<div class="paragraph">
+<p>A map of points with the matrix \(A\) of the homogeneous coordinates \((x,1)\) takes flats to flats. In the dual form of PGA, where a vector is a point \(x+e_0\), it is the outermorphism of \(A\). A line through \(a\) and \(b\) maps to \(f(a\wedge b)=f(a)\wedge f(b)\), the line through the images. In the main form of PGA the vectors are planes, so the map is \(\star^{-1}f\,\star\). An affine map has \(A=\begin{pmatrix}L&amp;t\\0&amp;1\end{pmatrix}\), a homography has any invertible matrix, and a pinhole camera has</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[A=K\begin{pmatrix}R&amp;t\end{pmatrix},\qquad \begin{pmatrix}u\\1\end{pmatrix}\propto A\begin{pmatrix}x\\1\end{pmatrix}.\]
+</div>
+</div>
+<div class="paragraph">
+<p>The adjoint does not exist here, because the metric of PGA is degenerate. The pull-back needs only the transpose. It gives the line of sight of an image point, and the plane through the centre of the camera and an image line. The kernel of a camera is its centre.</p>
+</div>
+<div class="paragraph">
+<p>Except for motors and similarities, such maps have no linear form in CGA, because \(\Vert Lx\Vert^2\) is a multiple of \(\Vert x\Vert^2\) only if \(L\) is a similarity.</p>
+</div>
+<div class="paragraph">
+<p><strong>Camera measurements.</strong> Let \(y\) be a known point in the frame of the camera at the estimated pose, and \(h=A(y,1)\) with the depth \(h_3\). The predicted image is \(u=(h_1,h_2)/h_3\), and a rate \(\dot y\) of the point gives \(\dot u=((\dot h_1,\dot h_2)-u\,\dot h_3)/h_3\). A known line with a point \(y\) and a direction \(d\) has the image \(\ell=A(y,1)\times A(d,0)\), the outer product of the two images. The residual of a measured image point \(z\) of the line is its distance</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[r=\frac{\ell\cdot(z,1)}{\sqrt{\ell_1^2+\ell_2^2}},\qquad \dot\ell=A(\dot y,0)\times A(d,0)+A(y,1)\times A(\dot d,0).\]
+</div>
+</div>
+<div class="paragraph">
+<p>Two measured points for each line give all that an image shows of it. Their places along the line do not matter.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="fits_of_linear_maps_homographies_and_cameras">6.10. Fits of linear maps, homographies and cameras</h3>
+<div class="paragraph">
+<p>The unknown is the matrix \(A\). For points, the residuals are the differences \(u(x_i)-y_i\) of the images and the measured points in the output space, with \(u(x)\) from the homogeneous coordinates \(A(x,1)\). For a line of the source with two points \(p,q\), the residuals are the distances of the two measured points from the image \(A(p,1)\times A(q,1)\). The measured points need not be the images of \(p\) and \(q\), because an image of a line does not show where a point of the line went.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>The coordinates are first moved and scaled to the centre 0 and the size 1. Without this step the equations of a camera are badly conditioned.</p>
+</li>
+<li>
+<p>The start is the solution of the linear equations \(y\times A(x,1)=0\). For linear and affine maps without a loss it is already the result.</p>
+</li>
+<li>
+<p>The matrix of a homography or a camera has no scale. The library keeps \(\Vert A\Vert=1\), and the Levenberg-Marquardt steps are orthogonal to \(A\).</p>
+</li>
+<li>
+<p>Each point or line gives two numbers. A camera has 11 free numbers, so it needs at least six points or lines, and they must not all lie in one plane. A homography of the plane needs four. If the data do not determine the map, the fit is an error.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p><strong>Wrong measurements.</strong> With a robust loss (see the section on Kalman filters) the start is the best of many small sets of the data. The sets come from a fixed sequence, so a fit gives the same result each time. If the standard deviation of the noise is not known, it comes from the median of the residuals.</p>
+</div>
+<div class="paragraph">
+<p><strong>Uncertainty.</strong> With the matrix \(J\) of the derivatives of the residuals by the free numbers, the weights in it, and a basis \(N\) of the free numbers,</p>
+</div>
+<div class="stemblock">
+<div class="content">
+\[\operatorname{Cov}(\operatorname{vec}A)=\sigma^2\,N(J^TJ)^{-1}N^T .\]
+</div>
+</div>
+<div class="paragraph">
+<p>This is a linear approximation for small noise. In simulations without wrong values, the normalised squared error was 0.96 to 1.1 per free number, where 1 is right. With a robust loss the covariance is less exact: the values were 0.7 to 1.7. With 30 % wrong values the estimated standard deviation was up to 70 % too large with Huber&#8217;s loss, and 16 to 30 % with Student&#8217;s loss.</p>
+</div>
+<div class="paragraph">
+<p><strong>Camera parameters.</strong> A camera is \(A\propto K\begin{pmatrix}R&amp;t\end{pmatrix}\). An RQ decomposition of the left part gives the triangular \(K\) and the rotation \(R\).</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="the_reduced_clarke_transform">6.11. The reduced Clarke transform</h3>
+<div class="paragraph">
+<p>The rows of the two components of a sequence pair in the orthogonal Clarke matrix form a \(2\times n\) matrix \(A\) with \(AA^T=1\). The bivector \(u\wedge i\) of voltages and currents maps to \(Au\wedge Ai\), the bivector of the transformed signals. Its size is the instantaneous reactive power of the pair. If \(u\) and \(i\) lie in the plane of the pair, \(u\cdot i\) and the size of \(u\wedge i\) do not change. Components outside the plane are lost.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="accuracy_of_the_maps">6.12. Accuracy of the maps</h3>
+<div class="paragraph">
+<p>No algorithm can be expected to have a smaller error than \(\kappa\varepsilon\), where the condition number \(\kappa\) belongs to the problem: a small relative change of the matrix, the metric and the object by \(\varepsilon\) changes the exact image by about \(\kappa\varepsilon\). Three steps keep the error close to this limit if the matrix has rows or columns of very different sizes.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>The rows of \(AQ\) are sorted by size before the factorisation. The exact result does not depend on their order.</p>
+</li>
+<li>
+<p>If the columns of \(A\) have very different sizes, \(A=\hat A S\) with powers of 2 in \(S\), the library first finds an orthonormal basis of the blade \(SQ\) with column pivoting, and then maps it with \(\hat A\).</p>
+</li>
+<li>
+<p>The inverse and the determinant use a matrix whose rows and columns are scaled by powers of 2.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>The validation compares every operation with 60-digit arithmetic, for square, wide and tall matrices between spaces of every family. The following table has the results of the C# library for the dimensions 2 to 6. The numbers are errors in units of \(\kappa\varepsilon\): the median over all cases, and the largest 95th percentile of any group of 30 cases.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 33.3333%;">
+<col style="width: 22.2222%;">
+<col style="width: 22.2222%;">
+<col style="width: 22.2223%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Operation</th>
+<th class="tableblock halign-left valign-top">Random matrix</th>
+<th class="tableblock halign-left valign-top">Nearly singular</th>
+<th class="tableblock halign-left valign-top">Rows from 1e-4 to 1e4</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Blades</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.80 / 3.9</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.68 / 3.8</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.63 / 4.4</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Bivectors</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.26 / 0.6</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.25 / 0.6</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.18 / 0.8</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Adjoint</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.32 / 14</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.32 / 12</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.27 / 14</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Normals</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">1.3 / 5.2</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.11 / 1.0</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">1.6 / 5.9</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Determinant</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.17 / 1.1</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.17 / 1.1</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.16 / 1.3</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Pull-back</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.50 / 1.9</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.44 / 1.6</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.36 / 1.6</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>The table for the other operations has the largest errors of all cases, for the dimensions 2 to 5 in the Python library, in units of \(\kappa\varepsilon\).</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 33.3333%;">
+<col style="width: 22.2222%;">
+<col style="width: 22.2222%;">
+<col style="width: 22.2223%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Operation</th>
+<th class="tableblock halign-left valign-top">Random matrix</th>
+<th class="tableblock halign-left valign-top">Nearly singular</th>
+<th class="tableblock halign-left valign-top">Sizes from 1e-4 to 1e4</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Pseudoinverse</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">16</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">6.6</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">4.5</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Polar decomposition, positive definite</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">18</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">9.2</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">5.2</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Polar decomposition, other metrics</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">10</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">13</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">5.7</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Exponential</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">1.8</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">3.1</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">3.5</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Logarithm</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">5.7</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">4.9</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">6.6</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Adjugate</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">0.9</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">17</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">1.1</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Characteristic coefficients</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">4.2</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">7.9</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2.4</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>The condition number is large if stretches almost vanish (pseudoinverse), if the map is almost singular (polar decomposition), or if an eigenvalue is almost negative (logarithm).</p>
+</div>
+<div class="paragraph">
+<p><strong>Limits.</strong> For a nearly singular matrix \(\kappa\) itself is large, so a blade that the map almost collapses has few correct digits. The image of a blade and the rank of the map depend on the rank tolerance if the matrix has no full column rank.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="sec-algorithms">7. Algorithms and numerical methods</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>This section states each shared numerical algorithm, with the mathematics behind it and the places where numerical care is taken.</p>
 </div>
 <div class="sect2">
-<h3 id="sec-spectral">6.1. Real Schur spectral analysis and eigenspace extraction</h3>
+<h3 id="sec-spectral">7.1. Real Schur spectral analysis and eigenspace extraction</h3>
 <div class="paragraph">
 <p>The spectral analysis is the shared core of the standard, generalized, and invariant eigenspaces. It runs in seven steps.</p>
 </div>
@@ -1897,7 +2324,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-factorisation">6.2. Factorisation of isometries into reflections</h3>
+<h3 id="sec-factorisation">7.2. Factorisation of isometries into reflections</h3>
 <div class="paragraph">
 <p><strong>Goal.</strong> Given an isometry \(A\,\in O(M)\) of a diagonal metric \(M=\operatorname{diag}(\eta)\) that fixes the radical pointwise, find normals \(n_0,\ldots,n_{k-1}\) with \(A=H(n_0)\cdots H(n_{k-1})\), with \(k\) as small as possible. Sylvester and Witt spaces first transform \(A\) to their canonical space, so one kernel serves every space (<code>factorize_isometry_into_reflections</code>).</p>
 </div>
@@ -1951,7 +2378,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-exponentials">6.3. Exponentials of generators</h3>
+<h3 id="sec-exponentials">7.3. Exponentials of generators</h3>
 <div class="paragraph">
 <p><strong>Projection onto metric-skew generators.</strong> For a diagonal metric, a matrix \(L\) is projected onto \(o(M)\) by the pairwise rule. For each pair \(i\,\ne j\) with \(\eta_i,\eta_j\,\ne 0\), let</p>
 </div>
@@ -1993,7 +2420,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-degenerate-log">6.4. Logarithm of an isometry with a degenerate radical</h3>
+<h3 id="sec-degenerate-log">7.4. Logarithm of an isometry with a degenerate radical</h3>
 <div class="paragraph">
 <p>Let \(A\) be an isometry that fixes the radical pointwise. Order the basis as non-radical indices \(N\) followed by radical indices \(Z\). Then \(A\) has block form</p>
 </div>
@@ -2021,7 +2448,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-exp-image-test">6.5. The exp-image test for isometries</h3>
+<h3 id="sec-exp-image-test">7.5. The exp-image test for isometries</h3>
 <div class="paragraph">
 <p><strong>Definite metrics.</strong> \(O(M)\) has two components, and exp maps \(o(M)\) onto the identity component \(SO(M)\). The test is \(\det A&gt;0\).</p>
 </div>
@@ -2057,7 +2484,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-newton">6.6. Optimal frame maps by determinant-scaled Newton iteration</h3>
+<h3 id="sec-newton">7.6. Optimal frame maps by determinant-scaled Newton iteration</h3>
 <div class="paragraph">
 <p><strong>Target.</strong> Given frames \(A,B\,\in R^{n\times k}\), find the isometry \(Q\,\in O(M)\) closest to a map carrying \(A\) to \(B\).</p>
 </div>
@@ -2083,7 +2510,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-mgs">6.7. Metric Gram–Schmidt and metric-orthogonal bases</h3>
+<h3 id="sec-mgs">7.7. Metric Gram–Schmidt and metric-orthogonal bases</h3>
 <div class="paragraph">
 <p><strong>Two passes.</strong> The Gram–Schmidt procedure runs twice ("twice is enough"). For column \(i\) of a basis in base coordinates \(U_i\), with metric norm \(\mu_i=u_i^T\,M\,u_i\), each later column \(v\) is updated by</p>
 </div>
@@ -2100,7 +2527,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-sylvester-construction">6.8. Sylvester decomposition of a symmetric metric</h3>
+<h3 id="sec-sylvester-construction">7.8. Sylvester decomposition of a symmetric metric</h3>
 <div class="paragraph">
 <p>Given a symmetric \(M\), the construction performs the following:</p>
 </div>
@@ -2128,7 +2555,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-witt-layout">6.9. The Witt Hadamard layout</h3>
+<h3 id="sec-witt-layout">7.9. The Witt Hadamard layout</h3>
 <div class="paragraph">
 <p><strong>Matrix.</strong> For \(r=\min(p,q)\) null pairs and \(t=|p-q|\) tail coordinates, the matrix \(H\,\in R^{n\times n}\) has three groups of columns, in this order:</p>
 </div>
@@ -2153,7 +2580,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-constants">6.10. Numerical constants</h3>
+<h3 id="sec-constants">7.10. Numerical constants</h3>
 <div class="paragraph">
 <p>The following constants appear in the algorithms. Values are as written in the sources.</p>
 </div>
@@ -2288,7 +2715,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-random">6.11. Random generation</h3>
+<h3 id="sec-random">7.11. Random generation</h3>
 <div class="paragraph">
 <p><strong>Random similitudes.</strong> A random similitude draws \(k\) normals one at a time, with up to 100 draws per normal. Each candidate is drawn uniformly from \([-1,1)^n\) and orthogonalised against the normals already accepted by two-pass Gram–Schmidt. The acceptance rule depends on the class: the Grassmann engine redraws a candidate whose length after orthogonalisation is below the retained fraction \(10^{-2}\) of its original length and stores the survivors with unit Euclidean norm, while the generic base instead applies the conditioning ratio — a candidate is accepted only when \(|\langle v,v\rangle |/(\Vert v\Vert \Vert M\,v\Vert)&gt; 10^{-2}\), which bounds the operator norm of each reflection by \(1 + 2/10^{-2}=201\) — and stores them with unit metric norm \(|\langle n,n\rangle |=1\). The generic base also rejects \(k\) above the rank of \(M\), since a metric of rank \(r\) has at most \(r\) mutually orthogonal non-null vectors, and it restarts the whole draw up to 50 times before failing. The accepted normals are mutually metric-orthogonal, so the reflections commute and the composite is the product of \(k\) reflections in orthogonal directions, multiplied by the scale.</p>
 </div>
@@ -2302,10 +2729,10 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect1">
-<h2 id="sec-complexity">7. Computational aspects</h2>
+<h2 id="sec-complexity">8. Computational aspects</h2>
 <div class="sectionbody">
 <div class="sect2">
-<h3 id="sec-cost-table">7.1. Complexity of the principal operations</h3>
+<h3 id="sec-cost-table">8.1. Complexity of the principal operations</h3>
 <div class="paragraph">
 <p>Let \(n\) be the dimension and \(k\) the number of columns of a frame or subspace basis. Costs are stated for dense matrices in the leading order, with constants omitted; the table lists the dominant term.</p>
 </div>
@@ -2437,7 +2864,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </table>
 </div>
 <div class="sect2">
-<h3 id="blade_layer_costs">7.2. Blade-layer costs</h3>
+<h3 id="blade_layer_costs">8.2. Blade-layer costs</h3>
 <div class="paragraph">
 <p>Let \(n\) be the ambient dimension and \(k,m\) the grades of the operands.</p>
 </div>
@@ -2539,7 +2966,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </table>
 </div>
 <div class="sect2">
-<h3 id="bivector_layer_costs">7.3. Bivector-layer costs</h3>
+<h3 id="bivector_layer_costs">8.3. Bivector-layer costs</h3>
 <div class="paragraph">
 <p>Let \(n\) be the dimension and \(K\) the number of Taylor terms.</p>
 </div>
@@ -2654,7 +3081,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="similitude_layer_costs">7.4. Similitude-layer costs</h3>
+<h3 id="similitude_layer_costs">8.4. Similitude-layer costs</h3>
 <div class="paragraph">
 <p>Let \(n\) be the dimension and \(k\) the number of reflections. The versor kernel carries an error term at every step, so its constant factor is larger than that of a plain product, by a factor of order ten in the number of floating-point operations.</p>
 </div>
@@ -2754,13 +3181,13 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="memory">7.5. Memory</h3>
+<h3 id="memory">8.5. Memory</h3>
 <div class="paragraph">
 <p>A space stores its metric. A canonical space stores the diagonal \(\eta\) and the matrix \(M\). The Euclidean, Grassmann, Sylvester and Witt spaces contain the canonical space that they convert to. A Sylvester space also stores \(Q\), \(M\), \(M^{ + }\) and the scale vector, and a Witt space its metric matrix; the Witt coordinate maps need no matrix. A blade stores its orthonormal basis and its weight, and caches the metric Gram matrix, its determinant and its eigenvalues at their first use. A bivector stores \(C\) and \(L=CM\) and caches its planes. A similitude stores its normals, their co-normals and their norms.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-determinism">7.6. Determinism and numerical reproducibility</h3>
+<h3 id="sec-determinism">8.6. Determinism and numerical reproducibility</h3>
 <div class="paragraph">
 <p>Inner products and Gram matrices are computed in shared kernels with one fixed summation order, so repeated calls return identical values. The vector dot product accumulates in four interleaved lanes, combined as \((l_0 + l_1) + (l_2 + l_3)\) and then the tail; the package evaluates these lanes explicitly (<code>lane_dot</code>) instead of calling the BLAS function, whose summation order depends on the BLAS build, so a dot product rounds the same way on every machine and agrees bit for bit with the C# original. The Gram matrix is symmetric by construction, because it is evaluated by a single kernel rather than by a general matrix product, whose rounding order is not guaranteed to be symmetric.</p>
 </div>
@@ -2769,7 +3196,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="numerical_behaviour_of_the_blade_layer">7.7. Numerical behaviour of the blade layer</h3>
+<h3 id="numerical_behaviour_of_the_blade_layer">8.7. Numerical behaviour of the blade layer</h3>
 <div class="paragraph">
 <p><strong>Orthonormality.</strong> The stored basis is orthonormal to the rounding level of the \(QR\) or \(SVD\) that produced it. Operations that build a new basis, such as join, meet, mapping, and the wedge product, do this again. Repeated operations therefore accumulate rounding, and long chains should re-orthonormalise.</p>
 </div>
@@ -2781,7 +3208,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="errors">7.8. Errors</h3>
+<h3 id="errors">8.8. Errors</h3>
 <div class="paragraph">
 <p>The library reports invalid input with exceptions that each have a precise meaning. <code>DimensionMismatch</code> covers a wrong number of rows, columns or coordinates, and operands from spaces of different dimensions. <code>ArgumentError</code> covers other invalid arguments: non-finite entries (including bivector coefficient matrices and plane weights), mixed grades, non-skew matrices, different metrics, and counts or basis indices outside their range. <code>GeometryError</code> covers well-formed input for which the result does not exist: a matrix that is not an isometry or does not fix the radical, a null vector where an invertible one is needed, the inverse of a null blade or of a similitude with scale zero, a bivector that is not a single blade, a Cayley transform whose generator has the eigenvalue −1, and an isometry without a real logarithm. <code>OverflowError</code> covers an exponential that is not representable in double precision. Results that exist but have lost accuracy are returned with a warning of the group <code>:nuga_accuracy</code>.</p>
 </div>
@@ -2792,13 +3219,13 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect1">
-<h2 id="sec-geometry">8. Geometry: projective, conformal, and affine models</h2>
+<h2 id="sec-geometry">9. Geometry: projective, conformal, and affine models</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>The module <code>NuGA.Geometry</code> builds Euclidean geometry on top of the quadratic spaces of the previous chapters. Every geometric object is an ordinary blade of a quadratic space (a <code>CanonicalSubspace</code> or a <code>WittSubspace</code>), and every transformation is an ordinary similitude, that is, a product of metric reflections. Nothing new is needed numerically: the encoders write a basis matrix, the blade constructor of <a href="#sec-blade-rep">Representation and normalisation</a> normalises it, the classifiers and decoders use contractions, duals, and Gram ranks, and the versors are lists of reflection normals. The chapter states the encodings and the formulas that the code evaluates.</p>
 </div>
 <div class="sect2">
-<h3 id="three_models_of_euclidean_n_space">8.1. Three models of Euclidean \(n\)-space</h3>
+<h3 id="three_models_of_euclidean_n_space">9.1. Three models of Euclidean \(n\)-space</h3>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
 <col style="width: 16.6666%;">
@@ -2846,7 +3273,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="the_conformal_model">8.2. The conformal model</h3>
+<h3 id="the_conformal_model">9.2. The conformal model</h3>
 <div class="paragraph">
 <p><strong>Null basis.</strong> In the canonical layout the origin and infinity vectors are</p>
 </div>
@@ -2882,7 +3309,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="encodings_of_directions_flats_tangents_and_rounds">8.3. Encodings of directions, flats, tangents, and rounds</h3>
+<h3 id="encodings_of_directions_flats_tangents_and_rounds">9.3. Encodings of directions, flats, tangents, and rounds</h3>
 <div class="paragraph">
 <p>The package follows the classification of Dorst, Fontijne and Mann (Table 14.1). Each blade has an OPNS form (the blade is the outer product of the points it contains) and an IPNS form (the blade is the dual of the OPNS form; a point lies on it when it is orthogonal to it). Let \(E\) be a Euclidean attitude blade of grade \(k\) with orthonormal basis \(a_1,\ldots,a_k\), and let \(T_c[a]=a + (c\cdot a)e_\infty\) be the translation of a direction \(a\) to pass through \(c\).</p>
 </div>
@@ -2930,7 +3357,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-cga-classification">8.4. Classification</h3>
+<h3 id="sec-cga-classification">9.4. Classification</h3>
 <div class="paragraph">
 <p>A blade \(X\) is classified by two invariants, the outer product \(e_\infty\wedge X\) and the contraction \(e_\infty\rfloor X\), and, for the last split, by whether \(X\) is null:</p>
 </div>
@@ -3000,7 +3427,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="decoding">8.5. Decoding</h3>
+<h3 id="decoding">9.5. Decoding</h3>
 <div class="paragraph">
 <p>All decoders use the contractions with \(-e_\infty\) and \(-e_o\), written \(\infty\rfloor X\) and \(o\rfloor X\) below (<code>vector_left_contraction</code> with the stored negative null vectors).</p>
 </div>
@@ -3046,7 +3473,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="versors_of_the_conformal_group">8.6. Versors of the conformal group</h3>
+<h3 id="versors_of_the_conformal_group">9.6. Versors of the conformal group</h3>
 <div class="paragraph">
 <p>Every conformal transformation is a similitude of the Minkowski space whose normals are the dual spheres and planes it reflects in. The versor builders write those normals as columns and pass them to the similitude constructor; all of them return the identity (no normals) when the transformation is within \(\varepsilon_{\mathrm{geom}}\) of the identity.</p>
 </div>
@@ -3119,7 +3546,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="canonical_and_witt_layouts">8.7. Canonical and Witt layouts</h3>
+<h3 id="canonical_and_witt_layouts">9.7. Canonical and Witt layouts</h3>
 <div class="paragraph">
 <p>The two CGA types have the same functions and the same algorithms: the code is written for their common supertype <code>CGaGeometricSpace</code>, and only what depends on coordinates has a method for each layout: where the \(e_o\) coefficient and the Euclidean coordinates sit, and the columns of points, spheres, and planes. The change of basis between the layouts is</p>
 </div>
@@ -3133,7 +3560,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="the_projective_model">8.8. The projective model</h3>
+<h3 id="the_projective_model">9.8. The projective model</h3>
 <div class="paragraph">
 <p><code>PGaGeometricSpace</code> uses the dual (IPNS) form of plane-based PGA over the Galilean space with \(e_0^2=0\) in the last coordinate.</p>
 </div>
@@ -3161,7 +3588,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="affine_subspaces">8.9. Affine subspaces</h3>
+<h3 id="affine_subspaces">9.9. Affine subspaces</h3>
 <div class="paragraph">
 <p><code>AffineSubspace</code> represents \(A=\{o + v: v\in L\}\) with an origin \(o\in R^n\) and a linear part \(L\), a <code>EuclideanSubspace</code> that carries the basis and the weight. With an orthonormal basis \(Q\) of \(L\):</p>
 </div>
@@ -3188,13 +3615,13 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect1">
-<h2 id="sec-multivectors">9. Full multivectors, symmetry classes, and rigid motions</h2>
+<h2 id="sec-multivectors">10. Full multivectors, symmetry classes, and rigid motions</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>The previous sections represent blades by frames and versors by lists of reflection normals. This section covers three additions that need other representations: sums of blades of any grades (<code>NuGA.Algebra</code>), operators on vector-valued signals that commute with a symmetry group (<code>NuGA.Symmetry</code>), and the rotations and rigid motions of three-dimensional space (<code>NuGA.LinAlg</code>).</p>
 </div>
 <div class="sect2">
-<h3 id="sec-mv-representation">9.1. Multivectors in a general metric</h3>
+<h3 id="sec-mv-representation">10.1. Multivectors in a general metric</h3>
 <div class="paragraph">
 <p>A multivector is a sum \(X=\sum_S x_S\,e_S\) over subsets \(S=\{i_1&lt;\cdots&lt;i_k\}\) of the basis indices, with \(e_S=e_{i_1}\wedge \cdots \wedge e_{i_k}\). Only the non-zero coefficients are stored, so the number of basis vectors is not limited. The coefficients refer to the <strong>outer-product basis</strong>, also when the basis vectors are not orthogonal. They are therefore the \(k\times k\) minors of a frame for a blade, and the entries \(C_{ij}\), \(i&lt;j\), for a bivector, in the coordinates of the space.</p>
 </div>
@@ -3228,7 +3655,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-symmetry-classes">9.2. Operators that commute with a symmetry group</h3>
+<h3 id="sec-symmetry-classes">10.2. Operators that commute with a symmetry group</h3>
 <div class="paragraph">
 <p>Let a compact group \(G\) act on \(\mathbb R^D\) by orthogonal matrices. The <strong>operator class</strong> \(\mathcal A(G)\) is the algebra of all real matrices that commute with every \(g\in G\).</p>
 </div>
@@ -3265,7 +3692,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-quaternions">9.3. Quaternions and dual quaternions</h3>
+<h3 id="sec-quaternions">10.3. Quaternions and dual quaternions</h3>
 <div class="paragraph">
 <p><strong>Quaternions.</strong> The unit quaternion \(q=w + x\,i + y\,j + z\,k\) with \(w=\cos(\theta/2)\) and \((x,y,z)=-\sin(\theta/2)\,n\) stands for the right-handed rotation by \(\theta\) about \(n\). It has the components of the rotor \(\cos(\theta/2)-\sin(\theta/2)\,I_3\,n\) of the Euclidean algebra, so it acts by the same sandwich. \(q\) and \(-q\) give the same rotation. Interpolation at constant speed is \(q(t)=\cos(t\omega)\,q_0 + \sin(t\omega)\,\hat p\), where \(\hat p\) is the unit vector along the part \(p\) of \(q_1-q_0\) orthogonal to \(q_0\), and \(\omega=\operatorname{atan2}(\Vert p\Vert,q_0\cdot q_1)\). This stays accurate for small angles.</p>
 </div>
@@ -3279,7 +3706,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect1">
-<h2 id="geometric_calculus">10. Geometric calculus</h2>
+<h2 id="geometric_calculus">11. Geometric calculus</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>This section gives the derivative rules of the modules <code>NuGA.Calculus</code> and <code>NuGA.Estimation</code>. The first part covers functions of multivectors, and follows Hestenes and Sobczyk (chapter 2) and Hitzer. The second part covers the factored blades, bivectors and similitudes of the previous sections, for which no array of \(2^n\) numbers is needed. The last part uses these rules for geodesics, moving objects of CGA and PGA, fits to measured data, and curved surfaces.</p>
@@ -3288,7 +3715,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 <p>All derivatives are exact up to rounding. There is no step size: each operation has its own rule, and the rules are applied together with the operation (forward-mode differentiation). The complex step and finite differences appear only in the validations.</p>
 </div>
 <div class="sect2">
-<h3 id="sec-multivector-derivative">10.1. The multivector derivative</h3>
+<h3 id="sec-multivector-derivative">11.1. The multivector derivative</h3>
 <div class="paragraph">
 <p>Let \(F(X)\) be a function of a multivector in the algebra of a non-degenerate metric. Its <strong>differential</strong> in the direction \(A\) is</p>
 </div>
@@ -3321,7 +3748,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-jets">10.2. Truncated polynomials</h3>
+<h3 id="sec-jets">11.2. Truncated polynomials</h3>
 <div class="paragraph">
 <p>A <strong>jet</strong> holds the value of a function and its scaled derivatives along a direction, \(X(t)=X_0+X_1\,t+\cdots+X_p\,t^p\), where \(X_k\) is the derivative of order \(k\) divided by \(k!\). For every bilinear product, and for the inverse,</p>
 </div>
@@ -3335,7 +3762,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-rates">10.3. Rates of factored objects</h3>
+<h3 id="sec-rates">11.3. Rates of factored objects</h3>
 <div class="paragraph">
 <p>The derivative of a factored object is stored in factored form too.</p>
 </div>
@@ -3388,7 +3815,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-blade-rates">10.4. Derivative rules for blades</h3>
+<h3 id="sec-blade-rates">11.4. Derivative rules for blades</h3>
 <div class="paragraph">
 <p><strong>Blade from vectors.</strong> Let \(A=c\;a_1\wedge \cdots \wedge a_k\) with the columns \(a_j\) in the matrix \(F\), and let \(Q\) be the stored basis. With \(X=F'\,(Q^TF)^{-1}\),</p>
 </div>
@@ -3433,7 +3860,7 @@ This document is the mathematical reference of NuGA.jl, a Julia package for comp
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-versor-rates">10.5. Derivative rules for bivectors and similitudes</h3>
+<h3 id="sec-versor-rates">11.5. Derivative rules for bivectors and similitudes</h3>
 <div class="paragraph">
 <p><strong>Exponential.</strong> Let \(L=C\,M\) be the generator of a bivector and \(R=\exp L\). The rate of \(R\) along \(C'\) is \(R'=W\,M\,R\) with</p>
 </div>
@@ -3475,7 +3902,7 @@ S\,x:&amp;\quad (\sigma\,I+W\,M)\,S\,x+S\,x', &amp;\qquad R\,C\,R^T:&amp;\quad W
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-calculus-fields">10.6. Gradients, fields and second derivatives</h3>
+<h3 id="sec-calculus-fields">11.6. Gradients, fields and second derivatives</h3>
 <div class="paragraph">
 <p>The <strong>gradient</strong> of a real function \(\varphi(x)\) is the vector \(g\) with \(\langle g,a\rangle_M=\underline{\varphi}(a)\) for all \(a\), so \(g=M^{-1}\nabla\varphi\) in coordinates. The gradient with respect to a blade or a similitude is a rate, for the inner product \(\rho_1\rho_2+\operatorname{tr}(N_1^TN_2)\) or \(\sigma_1\sigma_2+\tfrac12\operatorname{tr}(W_1^TW_2)\). For a vector field \(F\) with the Jacobian matrix \(J\), \(\partial\cdot F=\operatorname{tr}J\) in every metric, and the curl is the bivector with the coefficients \(M^{-1}J^T-J\,M^{-1}\).</p>
 </div>
@@ -3484,7 +3911,7 @@ S\,x:&amp;\quad (\sigma\,I+W\,M)\,S\,x+S\,x', &amp;\qquad R\,C\,R^T:&amp;\quad W
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-geodesics">10.7. Geodesics of subspaces</h3>
+<h3 id="sec-geodesics">11.7. Geodesics of subspaces</h3>
 <div class="paragraph">
 <p>The subspaces of dimension \(k\) form the Grassmannian. For a positive definite metric it is a curved space with a distance, and its shortest paths are rotations of the blade. The direction of a path at the blade \(A\) is a bivector that is <strong>tangent</strong> at \(A\): each of its planes has one vector in \(A\) and one vector orthogonal to \(A\). In coordinates with \(M=I\), let \(Q\) be the orthonormal basis of \(A\) and \(P=QQ^T\). A tangent bivector has the matrix</p>
 </div>
@@ -3530,7 +3957,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-sensitivity">10.8. Sensitivity of the exponential and the logarithm</h3>
+<h3 id="sec-sensitivity">11.8. Sensitivity of the exponential and the logarithm</h3>
 <div class="paragraph">
 <p>Let \(L_B(C')\) be the derivative of \(\exp B\) along \(C'\). Its <strong>adjoint</strong> \(L_B^*\) satisfies \(\langle Y,L_B(C')\rangle=\langle L_B^*(Y),C'\rangle\) for the sum \(\langle\cdot,\cdot\rangle\) of the products of the entries. From the integral for \(W\) in <a href="#sec-versor-rates">Derivative rules for bivectors and similitudes</a>,</p>
 </div>
@@ -3547,7 +3974,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-geometry-rates">10.9. Rates of geometric objects and moving bodies</h3>
+<h3 id="sec-geometry-rates">11.9. Rates of geometric objects and moving bodies</h3>
 <div class="paragraph">
 <p>An element of CGA or PGA is an image of simple data: centre, attitude, radius, weight. The general rule for blades from vectors would give correct rates. However, the vectors that span an object far from the origin are nearly parallel, and in a test with a centre at the distance 100 this rule lost two more digits than the encoder itself. The library therefore describes every change of an object as a <strong>velocity field</strong> of the space,</p>
 </div>
@@ -3572,7 +3999,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-fits">10.10. Fits with derivatives</h3>
+<h3 id="sec-fits">11.10. Fits with derivatives</h3>
 <div class="paragraph">
 <p><strong>Transformations.</strong> The unknown is a versor \(S\), and the residuals \(r(S)\) are Euclidean numbers: coordinates of differences, distances from a plane, or differences of unit directions. The Levenberg-Marquardt method solves</p>
 </div>
@@ -3611,7 +4038,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-manifolds">10.11. Curved surfaces</h3>
+<h3 id="sec-manifolds">11.11. Curved surfaces</h3>
 <div class="paragraph">
 <p>This part follows Hestenes and Sobczyk, chapters 4 and 5. A surface of dimension \(m\) is a set of vectors in a space with any metric. At each point the tangent vectors span the unit blade \(I\), and \(P(a)=(a\rfloor I)\,I^{-1}\) is the projection onto the tangent space. The tangent space must not be degenerate.</p>
 </div>
@@ -3651,7 +4078,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-calculus-accuracy">10.12. Accuracy</h3>
+<h3 id="sec-calculus-accuracy">11.12. Accuracy</h3>
 <div class="paragraph">
 <p>The errors are measured relative to \(\kappa\,\varepsilon\), where \(\kappa\) is the condition number of the derivative for small changes of the operands. For every operation, in Euclidean, Minkowski, degenerate, Witt and dense metrics, the 95th percentile of the error is at most \(10\,\kappa\,\varepsilon\), also for nearly dependent vectors, nearly null vectors, nearly equal angles and scales from \(10^{-3}\) to \(10^3\). The references are computed with 60 digits by a program that has no derivative rules. The C# library is checked in the same way with a reference in 128-bit arithmetic that does have such rules, and the two libraries agree to \(10^{-10}\) on the same data.</p>
 </div>
@@ -3662,13 +4089,13 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect1">
-<h2 id="sec-filtering">11. Kalman Filters</h2>
+<h2 id="sec-filtering">12. Kalman Filters</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>A Kalman filter keeps an estimate of a state and the covariance of its error. It changes both in steps of time and with each measurement. In this library the state can be a vector, a versor, a subspace with its velocity, a circle, or several of them together. This chapter explains how each part is a known operation of geometric algebra: the covariance belongs to a bivector, the update is a projection, a step in time is a composition of versors, and the covariance itself is a blade.</p>
 </div>
 <div class="sect2">
-<h3 id="sec-uncertain">11.1. Uncertain objects</h3>
+<h3 id="sec-uncertain">12.1. Uncertain objects</h3>
 <div class="paragraph">
 <p><strong>Changes.</strong> Every state \(X\) has coordinates \(\delta\) for small changes. For a vector the new state is \(x+\delta\). For a versor it is</p>
 </div>
@@ -3704,7 +4131,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-filter-update">11.2. The update is a projection</h3>
+<h3 id="sec-filter-update">12.2. The update is a projection</h3>
 <div class="paragraph">
 <p><strong>The linear case.</strong> Let \(z=Hx+v\), where \(v\) has the covariance \(R=EE^T\). Take a Euclidean space with one basis vector for each independent random number, those of the state and those of the noise. Every random number with mean zero is a vector in this space, and the covariance of two of them is their inner product. The error of \(x_i\) is the vector \(s_i\), the \(i\)-th row of \((S\;0)\), and the error of the prediction of \(z_j\) is the vector \(m_j\), the \(j\)-th row of \((HS\;E)\). The <strong>measurement blade</strong> is \(M=m_1\wedge\cdots\wedge m_m\). Then</p>
 </div>
@@ -3735,7 +4162,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-filter-nonlinear">11.3. Large errors and curved states</h3>
+<h3 id="sec-filter-nonlinear">12.3. Large errors and curved states</h3>
 <div class="paragraph">
 <p>For a function \(z=h(X)+v\) the most probable state minimises</p>
 </div>
@@ -3818,7 +4245,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-filter-robust">11.4. Wrong measurements</h3>
+<h3 id="sec-filter-robust">12.4. Wrong measurements</h3>
 <div class="paragraph">
 <p>Some measurements are wrong by much more than their noise says, for example a point that a camera matched with another one. The square in the sum above gives them a large influence. A gate ignores a whole measurement. A <strong>robust loss</strong> changes the sum instead. The numbers of a measurement form groups, such as the coordinates of one point. A group of \(m\) numbers with the residual \(v\) has the squared distance \(s=v^TR^{-1}v\), and the sum gets \(\rho(s)\) in place of \(s\):</p>
 </div>
@@ -3918,7 +4345,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </table>
 </div>
 <div class="sect2">
-<h3 id="sec-filter-extended">11.5. Extended poses</h3>
+<h3 id="sec-filter-extended">12.5. Extended poses</h3>
 <div class="paragraph">
 <p>A body with an inertial sensor needs its rotation \(R\), velocity \(v\) and position \(p\), and perhaps the positions of landmarks. These \(k\) vectors together with \(R\) form one versor in the space with the signature \((3,0,k)\), that is with \(k\) null vectors \(n_i\) orthogonal to everything:</p>
 </div>
@@ -3943,7 +4370,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-filter-tracking">11.6. Subspaces, circles and spheres</h3>
+<h3 id="sec-filter-tracking">12.6. Subspaces, circles and spheres</h3>
 <div class="paragraph">
 <p><strong>Subspaces.</strong> The state is a unit blade \(A\) and the tangent bivector \(V\) with which it turns. In a step \(A\) goes along the geodesic and \(V\) is transported parallel to it. Random accelerations with a constant power make both uncertain, with the covariance of an integral of white noise. The change of \((A,V)\) is another pair of tangent bivectors: the first moves \(A\), and the second is added to \(V\) before the transport. The metric of the space must be positive definite, because other metrics have no distances for a covariance.</p>
 </div>
@@ -3955,13 +4382,13 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-filter-consistency">11.7. Is the covariance right?</h3>
+<h3 id="sec-filter-consistency">12.7. Is the covariance right?</h3>
 <div class="paragraph">
 <p>If the model is right, \(\delta^TP^{-1}\delta\) for the true error \(\delta\) is a sample of the \(\chi^2\) distribution with \(n\) degrees of freedom, and its mean is \(n\). With many simulated runs, the sum has narrow limits. A filter that trusts itself too much is above them. The normalised innovation squared has the same property and needs no true state, so it can also be used to reject wrong measurements (<a href="#sec-filter-robust">Wrong measurements</a>). In 2000 simulated runs of the pose, navigation and circle filters of the validation program, the mean was between 0.98 and 1.04 times \(n\).</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-filter-noise">11.8. Unknown noise</h3>
+<h3 id="sec-filter-noise">12.8. Unknown noise</h3>
 <div class="paragraph">
 <p>A filter needs the covariances \(Q\) and \(R\) of the noise, but they are often unknown. The library estimates them from the innovations \(e_t=z_t-H\hat x_t\). If the filter is right, \(e_t\) has the covariance \(C_t=HP_tH^T+R\), and different innovations are independent. So the logarithm of the likelihood of all data is</p>
 </div>
@@ -3995,7 +4422,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-covariance-blade">11.9. The covariance as a blade</h3>
+<h3 id="sec-covariance-blade">12.9. The covariance as a blade</h3>
 <div class="paragraph">
 <p>The covariance \(P\) of \(n\) numbers is a linear map. Its graph is a subspace with the dimension \(n\) of a space with \(2n\) dimensions:</p>
 </div>
@@ -4029,7 +4456,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-filter-symmetric">11.10. Symmetric systems</h3>
+<h3 id="sec-filter-symmetric">12.10. Symmetric systems</h3>
 <div class="paragraph">
 <p>Let a group act on the state by orthogonal matrices \(g\), and let \(F\), \(Q\), \(H^TR^{-1}H\) and the first covariance commute with all of them. Then all covariances of the filter commute with \(g\) too, and they have a block form. The library finds the blocks from the group alone. A symmetric sum of products of the matrices \(g\) commutes with every matrix of the system, so its eigenspaces are invariant. Random coefficients give the smallest ones.</p>
 </div>
@@ -4038,7 +4465,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-filter-accuracy">11.11. Accuracy</h3>
+<h3 id="sec-filter-accuracy">12.11. Accuracy</h3>
 <div class="paragraph">
 <p>The linear filter with its smoother is compared with the solution of the whole problem in 100-digit arithmetic, in which all states and measurements have one joint distribution. The problems include unknown starts, exact measurements, nearly equal measurements with errors of \(10^{-6}\), and units between \(10^{-4}\) and \(10^4\). The median error is below \(5\,\kappa\,\varepsilon\) for all kinds. For the very precise measurements some errors are larger, because the state is also rounded between the steps. The largest of 400 problems was \(6\cdot10^{-10}\) standard deviations. The steady state agrees with the solver of SciPy to a relative error of \(4\cdot10^{-11}\) on 299 random systems with up to 8 states. The C# library and this library agree to \(10^{-10}\) on the same data for all filters.</p>
 </div>
@@ -4046,13 +4473,13 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect1">
-<h2 id="sec-symmetric-systems">12. Symmetric Systems and Signals</h2>
+<h2 id="sec-symmetric-systems">13. Symmetric Systems and Signals</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>Many systems do not change if their channels change places: the phases of a transmission line, equal machines on one bus, the antennas of a ring. A group \(G\) of orthogonal matrices describes this, and the operators that commute with all of \(G\) are its <strong>class</strong> \(\mathcal A(G)\). This chapter shows what the symmetry does to Kalman filters, covariances, signals and stability. The theorem numbers are those of the paper <em>Symmetry-Indexed Operator Theory for Vector-Valued Signals</em> (v6).</p>
 </div>
 <div class="sect2">
-<h3 id="sec-modes">12.1. The modes of a group</h3>
+<h3 id="sec-modes">13.1. The modes of a group</h3>
 <div class="paragraph">
 <p>The space splits into <strong>modes</strong> (Theorem 1). A mode has \(m\) copies of one smallest invariant subspace, and in the right bases all copies look the same. An operator of the class cannot mix two modes. Inside a mode it is one \(m\times m\) matrix, the <strong>transfer block</strong>, over the real numbers, the complex numbers or the quaternions:</p>
 </div>
@@ -4069,7 +4496,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-mode-filters">12.2. One filter for each mode</h3>
+<h3 id="sec-mode-filters">13.2. One filter for each mode</h3>
 <div class="paragraph">
 <p>If \(F\), \(Q\), \(H^TR^{-1}H\) and the first covariance belong to the class, then so do all covariances of the filter. In the coordinates of the modes the filter becomes one small filter for each mode, with the matrices \(F_i\) and \(Q_i\). All repetitions share one covariance, because it does not depend on the data. A complex mode has a Hermitian covariance.</p>
 </div>
@@ -4078,7 +4505,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-covariance-symmetry">12.3. The symmetry of a covariance</h3>
+<h3 id="sec-covariance-symmetry">13.3. The symmetry of a covariance</h3>
 <div class="paragraph">
 <p><strong>Averaging.</strong> The mean \(\bar P=\int gPg^T\,dg\) is the nearest covariance in the class. For a chain of groups the layers are orthogonal, so the squares of their sizes add up to \(\|P\|^2\). <code>symmetry_shares</code> returns these parts.</p>
 </div>
@@ -4104,7 +4531,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-polyphase">12.4. Polyphase signals</h3>
+<h3 id="sec-polyphase">13.4. Polyphase signals</h3>
 <div class="paragraph">
 <p>The phase \(p\) of \(n\) phases has the signal</p>
 </div>
@@ -4124,7 +4551,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-uncertain-ellipse">12.5. The ellipse of an uncertain phasor</h3>
+<h3 id="sec-uncertain-ellipse">13.5. The ellipse of an uncertain phasor</h3>
 <div class="paragraph">
 <p>The point \(\operatorname{Re}(z\,e^{i\theta})\) with \(z\in\mathbb C^n\) runs through an ellipse with the semi-axes \(a\ge b\):</p>
 </div>
@@ -4138,7 +4565,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-rotating-filter">12.6. Filters in a rotating frame</h3>
+<h3 id="sec-rotating-filter">13.6. Filters in a rotating frame</h3>
 <div class="paragraph">
 <p>The matrices of a salient machine depend on the angle of the rotor, but they are constant in the frame of the rotor. Let the frame turn by the orthogonal matrix \(T\) in each step. The filter runs in the frame with constant matrices, and the results are turned back: the mean is \(T^k\hat x\) and the covariance is \(T^kPT^{-k}\). So there is a steady state although the system seen from outside never repeats.</p>
 </div>
@@ -4155,7 +4582,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-spectral-filters">12.7. Filters and spectra</h3>
+<h3 id="sec-spectral-filters">13.7. Filters and spectra</h3>
 <div class="paragraph">
 <p>For periodic signals with the spectra \(S(\omega)\) of the signal and \(N(\omega)\) of the noise, the best filter that may use the whole signal is the Wiener filter \(S(S+N)^{-1}\), one matrix for each frequency. If the signal is balanced, it is one real number between 0 and 1 for each pair of sequence and harmonic.</p>
 </div>
@@ -4172,7 +4599,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-causal-passivity">12.8. Passivity and stability margins</h3>
+<h3 id="sec-causal-passivity">13.8. Passivity and stability margins</h3>
 <div class="paragraph">
 <p><strong>Passivity.</strong> A device with the transfer matrix \(H\) never gives back more energy than it got if \(H\) is stable and</p>
 </div>
@@ -4197,13 +4624,13 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-pose-symmetry">12.9. The symmetry of a measured pose</h3>
+<h3 id="sec-pose-symmetry">13.9. The symmetry of a measured pose</h3>
 <div class="paragraph">
 <p>Let a sensor measure points of a body with errors that are equal in all directions. An orthogonal map that takes the set of points to itself acts on the bivectors of the small motions about the centre of the points. The information of the measurement commutes with this action, for every pose. So some entries of the covariance are zero. For four points at the corners of a square, the errors of the position and of the angles about the centre are not correlated, and the errors for the two axes in the plane are equal.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-best-linear-part">12.10. The best linear part of a function</h3>
+<h3 id="sec-best-linear-part">13.10. The best linear part of a function</h3>
 <div class="paragraph">
 <p>For an uncertain state with the small change \(\delta\) and a function with the change \(y\) of its value, the matrix \(G=E[y\,\delta^T]\,P^{-1}\) gives the best linear approximation:</p>
 </div>
@@ -4217,7 +4644,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect2">
-<h3 id="sec-symmetric-accuracy">12.11. Checks</h3>
+<h3 id="sec-symmetric-accuracy">13.11. Checks</h3>
 <div class="paragraph">
 <p>The filters for the modes are compared with the full linear filter, and the types and dimensions with Table 3 of the paper. The margins agree with 100-digit minima to a few \(\kappa\,\varepsilon\), and a fine sweep of 200 random systems found no smaller value. Each stability margin is confirmed by a perturbation of this size that brings an eigenvalue to the boundary. The simulated errors of the tracker have the covariance that it reports, with a known and with an unknown frequency. The C# library and this library agree to \(10^{-10}\) on the same data.</p>
 </div>
@@ -4225,13 +4652,13 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect1">
-<h2 id="sec-validation">13. Validation: invariants that serve as tests</h2>
+<h2 id="sec-validation">14. Validation: invariants that serve as tests</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>The following identities hold for the mathematics above. Each one can be checked on random data with a tolerance a few orders of magnitude above \(\varepsilon_{\mathrm{geom}}\), and several are the checks the library itself performs in debug builds. They form a complete test suite for the theory.</p>
 </div>
 <div class="sect2">
-<h3 id="space_level_invariants">13.1. Space-level invariants</h3>
+<h3 id="space_level_invariants">14.1. Space-level invariants</h3>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
 <col style="width: 40%;">
@@ -4285,7 +4712,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </table>
 </div>
 <div class="sect2">
-<h3 id="blade_level_invariants">13.2. Blade-level invariants</h3>
+<h3 id="blade_level_invariants">14.2. Blade-level invariants</h3>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
 <col style="width: 40%;">
@@ -4354,7 +4781,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </table>
 </div>
 <div class="sect2">
-<h3 id="bivector_and_similitude_level_invariants">13.3. Bivector- and similitude-level invariants</h3>
+<h3 id="bivector_and_similitude_level_invariants">14.3. Bivector- and similitude-level invariants</h3>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
 <col style="width: 40%;">
@@ -4416,7 +4843,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect2">
-<h3 id="geometry_level_invariants">13.4. Geometry-level invariants</h3>
+<h3 id="geometry_level_invariants">14.4. Geometry-level invariants</h3>
 <div class="ulist">
 <ul>
 <li>
@@ -4443,7 +4870,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect1">
-<h2 id="sec-glossary">14. Glossary and notation</h2>
+<h2 id="sec-glossary">15. Glossary and notation</h2>
 <div class="sectionbody">
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -4694,7 +5121,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 </div>
 <div class="sect1">
-<h2 id="conclusion">15. Conclusion</h2>
+<h2 id="conclusion">16. Conclusion</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>This guide has collected the complete mathematical specification of NuGA.jl, the Julia quadratic-space and geometry library: the classification of metrics by signature and layout; the group-theoretic structure of isometries, their Lie algebra of metric-skew generators, and the similitudes generated by versors; the blade representation of weighted subspaces with its full geometric algebra of products, involutions, and duals; the bivector layer with its Lie theory, plane decompositions, and six exponential methods; the compensated numerical kernels that make the results deterministic across platforms; the leading computational costs of every operation; the projective, conformal, and affine geometry built on these spaces; and full multivectors, symmetry classes, and quaternions. Together with the invariant catalogue of <a href="#sec-validation">Validation: invariants that serve as tests</a>, this material is intended to serve directly as the source technical report on the library.</p>
@@ -4704,7 +5131,7 @@ X_{lj}\;(l&gt;k)\;\longrightarrow\;\cdot\,\frac{\theta_j}{\sin\theta_j}.\]
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-26 08:56:56 UTC
+Last updated 2026-12-27 18:13:15 UTC
 </div>
 </div>
 <script type="text/x-mathjax-config">

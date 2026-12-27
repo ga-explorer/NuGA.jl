@@ -124,6 +124,33 @@ function general_exp(a::Mat)
     end
 end
 
+# Coefficients of the Padé approximation of degree 13
+const PADE_13 = Tuple(Float64(factorial(big(26 - k)) * factorial(big(13)) / (factorial(big(26)) * factorial(big(13 - k)) * factorial(big(k)))) for k in 0:13)
+
+"""
+Matrix exponential by scaling to the 1-norm 2 or less, the Padé approximation of degree 13 and squaring. The function `exp` of the standard library scales
+less and can lose three digits for norms between 3 and 20.
+"""
+function matrix_exponential(a::Mat)
+    n = LinearAlgebra.checksquare(a)
+    size = opnorm(Matrix{Float64}(a), 1)
+    isfinite(size) || throw(ArgumentError("The matrix must be finite."))
+    squarings = max(last(frexp(size)) - 1, 0)
+    x = ldexp.(Matrix{Float64}(a), -squarings)
+    square = x * x
+    even, odd = PADE_13[13] * eye(n), PADE_13[14] * eye(n)
+    for k in 10:-2:0
+        even, odd = even * square + PADE_13[k+1] * I, odd * square + PADE_13[k+2] * I
+    end
+    odd = x * odd
+    # This form of (V - U)⁻¹ (V + U) has smaller rounding errors, because the matrix of the system is near the identity.
+    result = eye(n) + 2 * ((even - odd) \ odd)
+    for _ in 1:squarings
+        result = result * result
+    end
+    return result
+end
+
 # ------------------------------------------------------------------------------ inverses and null spaces
 
 """Pseudo-inverse of a symmetric matrix; eigenvalues up to `rank_tolerance · max(1, |λ|max)` count as zero."""

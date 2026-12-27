@@ -31,6 +31,9 @@ using LinearAlgebra
 using Random: AbstractRNG, MersenneTwister, default_rng
 using ..NuGA
 using ..NuGA: GeometryError, eye, fft, ifft
+using ..NuGA.Outermorphisms: Outermorphism
+import ..NuGA.Outermorphisms: classify, fractional_power, symmetric_part
+import ..NuGA.Geometry: linear_part
 import ..NuGA.Algebra: dimension, project
 
 include("groups.jl")

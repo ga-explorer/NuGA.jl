@@ -24,6 +24,7 @@ const TEST_FILES = [
     "calculus_spaces",       # derivatives by vectors, bivectors, blades and similitudes
     "geometry_calculus",     # motions, decoders, and derivatives in PGA and CGA
     "linear_filters",        # covariances, the linear Kalman filter, steady states
+    "outermorphisms",        # linear maps between spaces, their decompositions and generators, cameras, and fits of maps
     "estimation",            # fitted flats, rounds and transformations
     "state_filters",         # filters for versors, subspaces and nonlinear functions
     "ready_filters",         # filters for motors, extended poses, moving subspaces and round objects

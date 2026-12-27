@@ -28,7 +28,7 @@ export BalancedStability, ChannelUniformAnalysis, CircleGroup, CirculantOperator
     nested_residual, nonlinear_part, off_sequence_coupling, on_modes, operator_from_quaternion,
     operator_from_surface, operator_to_quaternion, pair_rho, parseval_defect, passband_generators, periodic_hann,
     perpendicular_kernel, phasor, phasor_conjugation, piece_energies, piece_projector,
-    plain_shift_on_complex_signal, plane_transfers, polarization, positive_sequence_bin,
+    plain_shift_on_complex_signal, plane_outermorphism, plane_transfers, polarization, positive_sequence_bin,
     predicted_commutant_dimension, predicted_dft_multiplicities, predicted_networks, predicted_spin_lift_period,
     predicted_time_invariant_class_dimension, project, project_onto_basis, quarter_turn,
     quarter_turn_decomposition, quarter_turn_matrix, quaternion_group, radius_spread, random_circulant,

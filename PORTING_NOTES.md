@@ -1,6 +1,6 @@
 # Porting notes
 
-How NuGA.jl relates to NuGApy 0.11.0 (Python) and to the synchronised NuGA.NET (C#). NuGA.jl was written from NuGApy, and from the C# code where the two
+How NuGA.jl relates to NuGApy 0.13.0 (Python) and to the synchronised NuGA.NET (C#). NuGA.jl was written from NuGApy, and from the C# code where the two
 differ in scope. It is not a line-by-line translation: the classes and mixins became types and multiple dispatch.
 
 - [Conventions](#conventions)
@@ -104,6 +104,21 @@ Names are the same as in NuGApy, in snake case, with these exceptions. Many func
 | `loss.weight`, `.cost`, `.log_density`, `.mean_share` | `loss_weight`, `loss_cost`, `loss_log_density`, `loss_mean_share` |
 | `NoiseEstimate.matrix`, `.variance_deviations`, `.through` | `noise_matrix`, `variance_deviations`, `through` |
 | `check_consistency(squares, total)` | `check_consistency(squares, degrees_of_freedom)`, for each square |
+
+**Linear maps between spaces**
+
+| NuGApy | NuGA.jl |
+|:--|:--|
+| `Outermorphism.from_matrix(space, a, output)` | `Outermorphism(space, output, a)`, or `Outermorphism(space, a)` for one space |
+| `Outermorphism.from_similitude(f)`, `.from_bivector(b)`, `.from_images(…)`, `.from_frames(…)` | the same names, with the type as the first argument |
+| `Outermorphism.identity`, `.scaling` | `identity_outermorphism`, `scaling_outermorphism` |
+| the class `OperatorOutermorphism` | the same type `Outermorphism`; a function that needs one space throws an `ArgumentError` for two |
+| `f.determinant()`, `f.compose(g)`, `f.power(3)`, `f.inverse()` | `det(f)`, `f * g`, `f^3`, `inv(f)` |
+| `f.classify()` with the flags `OutermorphismKind` | `classify(f)`, a list of symbols such as `:isometry` |
+| `OuterDerivation.from_matrix(space, a)`, `d.exp(t)` | `OuterDerivation(space, a)`, `exp(d, t)` |
+| `ProjectiveMapFit(space, output, loss=…).fit(points, pixels)` | `fit_projective_map(space, output; points = points => pixels, loss = …)` |
+| `camera.map_points(x)` | `camera(x)` or `map_points(camera, x)` |
+| `ClarkeTransform.get_plane_outermorphism` | `plane_outermorphism` |
 
 ## Differences in behaviour
 

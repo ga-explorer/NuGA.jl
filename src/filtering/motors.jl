@@ -57,7 +57,7 @@ stacked(a, b) = [a; b isa AbstractVector ? b' : b]
 The ready measurements for a versor X that takes the coordinates of a body to those of the world.
 
 The functions are [`measured_points`](@ref), [`measured_directions`](@ref), [`measured_planes`](@ref), [`measured_lines`](@ref),
-[`measured_spheres`](@ref), [`points_on_planes`](@ref) and [`measured_motor`](@ref). The option `seen_from` says where the sensor is: a sensor on the
+[`measured_spheres`](@ref), [`points_on_planes`](@ref), [`measured_camera_points`](@ref), [`measured_camera_lines`](@ref) and [`measured_motor`](@ref). The option `seen_from` says where the sensor is: a sensor on the
 `:body` measures known objects of the world, and a sensor in the `:world` measures known objects of the body. The objects are the columns of matrices or
 vectors of vectors. `noise` is the covariance of the numbers of one object, or of all numbers, in the order of the description.
 A robust loss gives each object its own weight.
@@ -172,6 +172,66 @@ function points_on_planes(m::MotorMeasurements, points, normals, distances, nois
         return row(y) - a', dy === nothing ? nothing : row.(dy)
     end
     return object_measurement(build, m, zeros(1, Base.size(x, 2)), noise, checked_frame(points_of) === :body ? :world : :body, false)
+end
+camera_matrix(m::MotorMeasurements, camera::PGaProjectiveMap, image_dimensions = nothing) = camera_matrix(m, map_matrix(camera), image_dimensions)
+function camera_matrix(m::MotorMeasurements, a::AbstractMatrix, image_dimensions = nothing)
+    n = object_dimension(m)
+    Base.size(a, 2) == n + 1 && Base.size(a, 1) >= 2 && image_dimensions in (nothing, Base.size(a, 1) - 1) ||
+        throw(DimensionMismatch("expected a camera that maps the homogeneous coordinates of $n dimensions"))
+    return Matrix{Float64}(a)
+end
+"""
+    measured_camera_points(measurements, camera, points, measured, noise; seen_from = :body)
+
+The image points of known points, seen by a camera.
+
+`camera` is a [`PGaProjectiveMap`](@ref), or its matrix P, and takes the coordinates of the sensor frame to the image. `noise` is the covariance of an image
+point. Leave out points behind the camera, because P cannot tell them from the ones in front of it. NaN means that a number is missing.
+"""
+function measured_camera_points(m::MotorMeasurements, camera, points, measured, noise; seen_from::Symbol = :body)
+    x, p = object_columns(points, object_dimension(m)), camera_matrix(m, camera)
+    function build(k)
+        y, dy = moved_points(k, x)
+        h = p[:, 1:end-1] * y .+ p[:, end]
+        depth = h[end:end, :]
+        any(iszero, depth) && throw(ArgumentError("a point has no image, because it is in the plane of the camera centre"))
+        u = h[1:end-1, :] ./ depth
+        dy === nothing && return u, nothing
+        return u, [(d = p[:, 1:end-1] * v; (d[1:end-1, :] - u .* d[end:end, :]) ./ depth) for v in dy]
+    end
+    return object_measurement(build, m, object_columns(measured, Base.size(p, 1) - 1), noise, seen_from, false)
+end
+column_crosses(a, b) = reduce(hcat, [cross(x, y) for (x, y) in zip(eachcol(a), eachcol(b))])
+"""
+    measured_camera_lines(measurements, camera, points, directions, measured_starts, measured_ends, noise; seen_from = :body)
+
+The images of known lines of the three-dimensional space, seen by a camera.
+
+A measured line is given by two of its points, such as the ends of a segment that a line detector found. They need not be the images of special points of
+the known line. The numbers of an object are the distances of the two points from the image of the known line, and `noise` is their covariance.
+"""
+function measured_camera_lines(m::MotorMeasurements, camera, points, directions, measured_starts, measured_ends, noise; seen_from::Symbol = :body)
+    object_dimension(m) == 3 || throw(ArgumentError("measured_camera_lines needs three dimensions"))
+    x, d, p = object_columns(points, 3), unit_columns(directions, 3), camera_matrix(m, camera, 2)
+    ends = [(e = object_columns(e, 2); [e; ones(1, Base.size(e, 2))]) for e in (measured_starts, measured_ends)]
+    linear = p[:, 1:3]
+    both(line) = reduce(vcat, [column_dots(e, line)' for e in ends])
+    function build(k)
+        # The image of the blade x ∧ d of two homogeneous points is the outer product of their images.
+        (y, dy), (v, dv) = moved_points(k, x), moved_directions(k, d)
+        a, b = linear * y .+ p[:, 4], linear * v
+        line = column_crosses(a, b)
+        size = [hypot(l[1], l[2]) for l in eachcol(line)]'
+        any(size .<= 1e-12 * [norm(s) * norm(t) for (s, t) in zip(eachcol(a), eachcol(b))]') &&
+            throw(ArgumentError("a line has no image, because it goes through the camera centre or lies at infinity"))
+        distances = both(line) ./ size
+        dy === nothing && return distances, nothing
+        return distances, map(zip(dy, dv)) do (g, h)
+            rate = column_crosses(linear * g, b) + column_crosses(a, linear * h)
+            both(rate) ./ size - column_dots(line[1:2, :], rate[1:2, :])' ./ size .^ 2 .* distances
+        end
+    end
+    return object_measurement(build, m, zeros(2, Base.size(x, 2)), noise, seen_from, false)
 end
 """A measured pose with its own uncertainty, a [`Gaussian`](@ref) of [`MotorStates`](@ref)."""
 measured_motor(::MotorMeasurements, measured::Gaussian) = StateMeasurement(identity, measured)

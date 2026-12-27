@@ -24,10 +24,10 @@ NuGA.jl is the Julia version of [NuGA.NET](https://github.com/ga-explorer/NuGA.N
 original implementation, and of its Python port [NuGApy](https://github.com/ga-explorer/NuGApy). It
 has the same capabilities and names, and its results agree with both.
 
-This is version **0.11.0**. NuGA.jl is one of five libraries with the same capabilities, in C#,
+This is version **0.13.0**. NuGA.jl is one of five libraries with the same capabilities, in C#,
 Python, Julia, MATLAB and Rust/TypeScript: see [The NuGA family](#the-nuga-family).
 
-**Contents:** [The NuGA family](#the-nuga-family) · [What's new](#whats-new-in-v0110) · [Why NuGA.jl?](#why-nugajl) · [Space families](#the-space-families) · [Library map](#library-map) · [Installation](#installation) · [Quick start](#quick-start) · [Numerics](#numerics) · [Geometry](#geometry-on-top-pga-cga-and-affine-subspaces) · [Multivectors, symmetry, rigid motions](#full-multivectors-symmetry-operators-and-rigid-motions) · [Calculus and estimation](#geometric-calculus-and-estimation) · [Kalman filters](#kalman-filters) · [Symmetric systems and signals](#symmetric-systems-and-signals) · [Working in Julia](#working-in-julia) · [Conventions](#conventions) · [Tests and validations](#tests-and-validations) · [Documentation](#documentation) · [Repository layout](#repository-layout) · [Background](#background-and-related-work) · [Citation](#citation) · [License](#license)
+**Contents:** [The NuGA family](#the-nuga-family) · [What's new](#whats-new-in-v0130) · [Why NuGA.jl?](#why-nugajl) · [Space families](#the-space-families) · [Library map](#library-map) · [Installation](#installation) · [Quick start](#quick-start) · [Numerics](#numerics) · [Geometry](#geometry-on-top-pga-cga-and-affine-subspaces) · [Multivectors, symmetry, rigid motions](#full-multivectors-symmetry-operators-and-rigid-motions) · [Calculus and estimation](#geometric-calculus-and-estimation) · [Kalman filters](#kalman-filters) · [Symmetric systems and signals](#symmetric-systems-and-signals) · [Working in Julia](#working-in-julia) · [Conventions](#conventions) · [Tests and validations](#tests-and-validations) · [Documentation](#documentation) · [Repository layout](#repository-layout) · [Background](#background-and-related-work) · [Citation](#citation) · [License](#license)
 
 ## The NuGA family
 
@@ -45,19 +45,30 @@ The five libraries have the same version number, the same capabilities and simil
 examples on this page give the same numbers in each of them. NuGA.NET computes a file of reference
 values, and NuGApy records test cases for random inputs. The tests of the other libraries read both.
 
-## What's new in v0.11.0
+## What's new in v0.13.0
 
-- **Robust updates.** A robust loss gives wrong measurements a small weight: pass
-  `loss = HuberLoss()` or `loss = StudentTLoss()` to a filter or to `update!`, optionally per group
-  of measurements. Use Huber's loss if wrong values are rare, and Student's t distribution if they
-  are common.
-- **Unknown noise.** `NoiseEstimate` learns the process and measurement noise while the filter runs,
-  and `fit_noise` finds the most likely noise for recorded data. See
-  [Wrong measurements and unknown noise](#wrong-measurements-and-unknown-noise).
-- **Fixed:** with a completely unknown start, a direction that no sensor had shown yet could get a
-  wrong covariance.
-- **Fixed:** if the noise of a step depends on the state, the smoother stopped slightly beside the
-  most probable path.
+This version also has the additions of 0.12.0, which were first in NuGA.NET and NuGApy only.
+
+- **Linear maps between two spaces (0.12.0).** `Outermorphism` maps vectors, blades, bivectors and
+  multivectors from one quadratic space to another, by any `m × n` matrix. See
+  [Linear maps between spaces](#linear-maps-between-spaces).
+- **Affine maps, homographies and cameras (0.12.0)** for PGA, camera measurements for Kalman filters,
+  and reduced Clarke transforms that also map the voltage-current bivector.
+- **The parts of a linear map.** `singular_value_decomposition` and `polar_decomposition` split a map into
+  stretches and an isometry, for the metrics of both spaces. `pseudoinverse` gives the best
+  estimate from weighted measurements, and `low_rank_approximation` the closest simpler map.
+- **Flows.** `OuterDerivation` is the constant velocity of a linear flow. Its exponential is a map,
+  and the logarithm of a map gives it back. `fractional_power` and `interpolate` use both.
+- **Fits.** `fit_projective_map` and `fit_outermorphism` find affine maps, homographies, cameras and
+  other linear maps from measured points and lines, with robust losses and with the uncertainty of
+  the result. `camera_parameters` gives the calibration and the pose of a camera.
+- **Classification.** `is_automorphism`, `is_isometry`, `is_similitude` and 15 more tests, or all of
+  them in one step with `classify`.
+- **Invariants.** `det`, `sign_and_log_determinant`, `adjugate`, `volume_factor`, the
+  trace and `characteristic_coefficients`.
+- **Conversion to similitudes.** `to_similitude` works between two spaces too, if they have the same
+  metric matrix. `nearest_similitude` gives the closest similitude of any invertible map.
+- **Also new:** `symmetric_part`, `skew_bivector`, `restrict` (to a subspace) and `direct_sum`.
 
 [CHANGELOG.md](CHANGELOG.md) lists the changes of all versions: calculus, estimation, Kalman filters and symmetric systems came with 0.10.1.
 
@@ -114,6 +125,7 @@ way `WittBivector` and `WittSimilitude`.
 | Spaces, blades, bivectors and similitudes of the five families | `NuGA` |
 | Converters between metrics and coordinate layouts | `NuGA` |
 | PGA, CGA and affine subspaces | `NuGA.Geometry` |
+| Linear maps between two spaces | `NuGA.Outermorphisms` |
 | Sparse full multivectors in any metric, rotors, versors, outermorphisms, frames | `NuGA.Algebra` |
 | Quaternions, dual quaternions, and linear maps stored by planes and directions | `NuGA.LinAlg` |
 | Geometric calculus | `NuGA.Calculus` |
@@ -125,7 +137,7 @@ way `WittBivector` and `WittSimilitude`.
 
 ## Installation
 
-NuGA.jl needs Julia 1.10 or later. All tests pass on 1.10.4 and 1.13.4.
+NuGA.jl needs Julia 1.10 or later. All tests of this version pass on 1.13.4.
 
 ```bash
 git clone https://github.com/ga-explorer/NuGA.jl.git
@@ -205,6 +217,69 @@ center(decode_ipns_blade(cga, moved))                        # → [1, 2, 5]
   in one metric into a computation in another: symmetric to diagonal, inertia or Euclidean
   coordinates, bilinear spaces, and Witt to canonical coordinates.
 
+### Linear maps between spaces
+
+An outermorphism extends a linear map to blades by `f(a ∧ b) = f(a) ∧ f(b)`. Use it for maps between two
+spaces, and for maps that are not similitudes, such as projections and stretches.
+
+```julia
+using NuGA.Outermorphisms
+
+spacetime = from_signature(3, 1)
+f = Outermorphism(spacetime, e3, [1 0 0 1; 0 2 0 0; 0 0 1 1])
+f([1, 2, 3, 4])                                              # → [5, 4, 7]
+f(subspace(spacetime, [1.0 0; 0 1; 0 1; 0 0]))               # the image of a plane
+rank(f), grade(kernel(f))                                    # → (3, 1)
+adjoint(f)                                                   # f(x)·y = x·f̄(y) for the metrics of both spaces
+det(hyperplane_reflection(spacetime, [1, 1, 0, 0]))          # → -1
+```
+
+A map has the decompositions of its matrix, for the metrics of its spaces, and tests for its kind:
+
+```julia
+g = Outermorphism(EuclideanQuadraticSpace(2), [1.2 0.5; 0 0.9])          # the deformation of a sheet
+singular_value_decomposition(g).singular_values              # → [1.3709, 0.7878]
+det(g)                                                       # → 1.08
+parts = polar_decomposition(g)                               # first the stretch, then the isometry
+rad2deg(get_primary_rotation_angle(to_similitude(parts.isometry)))       # → 13.3925
+is_automorphism(g), is_similitude(g), is_rotation(parts.isometry)        # → (true, false, true)
+half = exp(log(g), 0.5)                                      # the state after half of the time
+```
+
+For PGA, `affine_map`, `homography` and `pinhole_camera` create maps of points, lines and planes:
+
+```julia
+pga, image_space = PGaGeometricSpace(3), PGaGeometricSpace(2)
+camera = pinhole_camera(pga, [800 0 320; 0 800 240; 0 0 1])
+camera([1, 0.5, 4])                                          # → [520, 340]
+image_line = map_flat(camera, line(pga, [1, 0.5, 4], [0, 1, 1]))         # the image of a line
+pull_back_flat(camera, image_line)                           # the plane through the camera and the line
+```
+
+Maps can be found from measured data. Here a camera is found from the corners and the face centres of a
+cube, seen with whole pixels (simulated data). One corner has a wrong match, which the robust loss
+almost ignores:
+
+```julia
+import NuGA.Estimation, NuGA.Filtering
+
+original = pinhole_camera(pga, [800 0 320; 0 800 240; 0 0 1], nothing, [0.1, -0.2, 6])
+faces = Matrix(1.0I, 3, 3)
+cube = hcat([Float64[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]..., faces, -faces)
+pixels = round.(original(cube))
+pixels[:, 4] += [40, -25]                                    # a wrong match
+
+found = Estimation.fit_projective_map(pga, image_space; points = cube => pixels, loss = Filtering.StudentTLoss())
+round(camera_parameters(found.map).calibration[1, 1], digits = 1)        # → 801.1
+round.(camera_parameters(found.map).translation, digits = 3)             # → [0.111, -0.190, 6.004]
+round(found.weights[4], digits = 5)                          # → 0.00025
+```
+
+- In a space with an indefinite metric, some maps have no singular value decomposition or no polar
+  decomposition. These methods then give an error. The metric of PGA is degenerate, so for an affine map
+  use its linear part.
+- Not every map has a real logarithm: a reflection has none.
+
 ## Full multivectors, symmetry operators, and rigid motions
 
 Multivectors hold only their nonzero terms, in any metric, with rotors, versors, outermorphisms and
@@ -239,6 +314,7 @@ derivatives are exact up to rounding, and there is no step size to choose.
 | Rates of points, lines, planes, circles, spheres and motions in PGA and CGA, and velocities of moving bodies | `NuGA.Geometry`: `GeometryCalculus`, `decode_motion`, `get_velocity` |
 | Fits of flats, circles and spheres | `NuGA.Estimation`: `fit_flat`, `fit_round` |
 | Fits of motors, similarities and conformal maps | `NuGA.Estimation`: `TransformationFit`, `least_squares` |
+| Fits of linear maps, affine maps, homographies and cameras, from points and lines | `NuGA.Estimation`: `fit_projective_map`, `fit_outermorphism` |
 
 ```julia
 using NuGA.Calculus, NuGA.Estimation
@@ -250,7 +326,6 @@ spin = bivector_from_outer_product(e3, [1, 0, 0], [0, 0, 1])
 differential(b -> map_vector(exp(b), [1.0, 2, 3]), 0.5 * spin, spin)     # → [2.1533, 0, -2.3159]
 
 # The rigid motion that fits measured points best
-pga = PGaGeometricSpace(3)
 points = [0.0 1 0 0; 0 0 2 0; 0 0 0 3]                                   # the columns are points
 measured = [1.0 1 -1 1; 0 1 0 0; 0 0.01 0 3]
 fit = fit_points(TransformationFit(pga, :rigid), points, measured)
@@ -287,8 +362,8 @@ update!(f, measured_points(seen, marks, marks .- [1, 0, 0], 0.01))       # where
 turning = [0 -0.3 0; 0.3 0 0; 0 0 0]
 predict_velocity!(f, change_of(poses; linear = [0.5, 0, 0], angular = turning), 1.0,
     covariance_of(poses; linear = 0.02, angular = 0.02))
-result = update!(f, measured_points(seen, marks[:, 1:1], [2.4, -0.8, 0.0], 0.01); gate = 0.999)
-result.is_accepted                                                       # → true; an outlier is ignored
+result = update!(f, measured_points(seen, marks[:, 1:1], [2.4, -0.8, 0.0], 0.01); gate = 0.999)           # the gate ignores an outlier
+result.is_accepted                                                       # → true
 decode_motion(pga, estimate(f).mean).translation                         # → [1.4829, 0.0694, 0.0002]
 smooth(f)                                                                # the path, given all measurements
 ```
@@ -316,7 +391,7 @@ end
 noise = NoiseEstimate(2, 1.0; structure = :scale)                        # first guess: variance 1
 fit_noise(() -> run_filter(noise), [noise])                              # the most likely noise for recorded data
 sqrt(noise_matrix(noise)[1, 1])                                          # → 0.1012
-run_filter(noise).mean                                                   # → [5.0029], not 5.25
+run_filter(noise).mean                                                   # → [5.0029]
 ```
 
 - With Student's t distribution, the noise is the scale matrix of the errors, not their covariance.
@@ -350,7 +425,7 @@ tracker = PolyphaseTracker(2000, 50; noise = 0.0025, amplitude_noise = 1.0)
 track!(tracker, volts)                                                   # after each sample
 amplitudes(smooth(tracker)[301])                                         # zero, negative, positive sequence: → 0.2, 0.2, 0.8
 
-Symmetry.margin(Symmetry.StabilityMargin([-1.0 20; 0 -1]))               # → 0.0499, but the eigenvalues are at -1
+Symmetry.margin(Symmetry.StabilityMargin([-1.0 20; 0 -1]))               # → 0.0499
 ```
 
 **Vector-valued signals.** `NuGA.Signals` has batched polar scale-rotations
@@ -400,6 +475,7 @@ is_same_span(screw(point(pga, [1, 0, 0])), point(pga, [0, 1, 2]))        # → t
 8. [accuracy, errors and validations](examples/08_accuracy.jl)
 9. [derivatives, fits and curved surfaces](examples/09_calculus.jl)
 10. [Kalman filters](examples/10_kalman_filters.jl)
+11. [linear maps, decompositions and cameras](examples/11_outermorphisms.jl)
 
 ## Conventions
 
@@ -455,7 +531,7 @@ From Julia, use `NuGA.Validations.run_validations`. The API guide lists the
 | Math Guide ([HTML](docs/NuGA_Math_Guide.html), [AsciiDoc](docs/NuGA_Math_Guide.adoc)) | The mathematics and the algorithms (the HTML page loads MathJax from the web for the formulas) |
 | [API Guide](docs/NuGA_API_Guide.md) | How the package is built and used, part by part, with examples |
 | [Reference](docs/reference/) | All public names with their docstrings; `?name` in the REPL shows the same |
-| [Tutorial scripts](examples/) | Ten scripts, listed [above](#working-in-julia) |
+| [Tutorial scripts](examples/) | Eleven scripts, listed [above](#working-in-julia) |
 | [Porting notes](PORTING_NOTES.md) | Names and conventions compared with NuGApy and NuGA.NET |
 | [Changelog](CHANGELOG.md) | The changes of each version |
 
@@ -467,6 +543,7 @@ NuGA.jl/
 │  ├─ spaces/  subspaces/  bivectors/  similitudes/     the five families
 │  ├─ converters/     converters between metrics and coordinates
 │  ├─ geometry/       PGA, CGA (canonical and Witt layouts), affine subspaces
+│  ├─ outermorphisms/ linear maps between two spaces
 │  ├─ algebra/        sparse full multivectors, rotors, versors, frames
 │  ├─ calculus/       derivatives, geodesics, curved surfaces
 │  ├─ estimation/     fits of transformations and objects
@@ -504,7 +581,7 @@ Euclidean metric only). The NuGApy README
 If you use NuGA.jl in academic or scientific work, please cite the Zenodo archive of NuGApy,
 https://doi.org/10.5281/zenodo.25012349:
 
-> Ahmad Hosny Eid. (2026). *NuGApy: Numerical geometric algebra for Python — over real quadratic spaces of any signature* (v0.11.0). Zenodo. https://doi.org/10.5281/zenodo.25012349
+> Ahmad Hosny Eid. (2026). *NuGApy: Numerical geometric algebra for Python — over real quadratic spaces of any signature* (v0.13.0). Zenodo. https://doi.org/10.5281/zenodo.25012349
 
 ```bibtex
 @software{nugapy_25012349,
@@ -512,7 +589,7 @@ https://doi.org/10.5281/zenodo.25012349:
   title        = {NuGApy: Numerical geometric algebra for Python — over real quadratic spaces of any signature},
   year         = {2026},
   publisher    = {Zenodo},
-  version      = {v0.11.0},
+  version      = {v0.13.0},
   doi          = {10.5281/zenodo.25012349},
   url          = {https://doi.org/10.5281/zenodo.25012349}
 }

@@ -18,6 +18,7 @@ using ..NuGA.Geometry
 using ..NuGA.Geometry: GeometricModel, PGaGeometricSpace, RigidVelocity, VelocityField, combined, group_fields, with_velocity_field
 using ..NuGA.Symmetry
 using ..NuGA.Symmetry: modes_of
+using ..NuGA.Outermorphisms: Outermorphisms, Outermorphism, map_matrix
 import ..NuGA.Calculus: move
 import ..NuGA.Symmetry: average, defect
 import ..NuGA.Algebra: dimension

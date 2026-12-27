@@ -12,6 +12,7 @@ Written by `docs/make_reference.jl` from the docstrings.
 - [`src/geometry/motion_models.jl`](#srcgeometrymotion_modelsjl)
 - [`src/geometry/motions.jl`](#srcgeometrymotionsjl)
 - [`src/geometry/pga.jl`](#srcgeometrypgajl)
+- [`src/geometry/projective_maps.jl`](#srcgeometryprojective_mapsjl)
 
 ## src/geometry/affine.jl
 
@@ -673,6 +674,10 @@ The `CGaBladeKind` of the components.
     center(components)
 
 The centre of a round, the point of a tangent, or a point of a flat. It is zero for a direction.
+
+    center(camera::PGaProjectiveMap)
+
+The centre of a camera, which is the only point without an image.
 
 ### squared_radius
 
@@ -1914,6 +1919,113 @@ The motion on the way from a to b with constant velocity: `exp(t log(b a⁻¹)) 
     motor_look_at_3d(pga, position, target, up)
 
 The motion from camera coordinates to world coordinates of a camera that looks along its local −z axis, with x to the right and y up.
+
+## src/geometry/projective_maps.jl
+
+Affine maps, homographies and pinhole cameras of PGA: the C# class PGaProjectiveMap.
+
+### PGaProjectiveMap
+
+    PGaProjectiveMap(input_space, output_space, A)
+
+A map of points between two Euclidean spaces that takes flats to flats, such as an affine map or a camera. The spaces are two
+`PGaGeometricSpace`.
+
+The matrix A maps the homogeneous coordinates (x, 1) of a point. A rigid motion is also a motor, which is the better choice for it. Affine maps,
+homographies and cameras are not versors, so they are outermorphisms here. `affine_map`, `homography`,
+`pinhole_camera` and `motor_map` create them. `f(x)` maps a point, `g ∘ f` is the map "first f, then g", and `inv(f)` the inverse.
+
+PGA has two forms of a flat. In the main form the vectors are planes, and `map_flat` maps the blades of `point`, `line`, `hyper_plane` and
+`flat`. In the dual form the vectors are points, and `map_dual_flat` maps the blades of `dual_point`, `dual_line`, `dual_hyper_plane` and
+`dual_flat`. Both keep the join of flats. The weight of an image point is multiplied by its homogeneous coordinate, which is the depth for a camera.
+
+### is_affine
+
+True if finite points have finite images.
+
+### affine_map
+
+    affine_map(pga, L = nothing, t = nothing; output_space = nothing)
+
+The map `x ↦ L x + t`, as a `PGaProjectiveMap`. L need not be invertible or square.
+
+### motor_map
+
+    motor_map(pga, motor)
+
+The map of a versor. With it, a motor can be combined with a camera or an affine map.
+
+### homography
+
+    homography(pga, H; output_space = pga)
+
+The map `(x, 1) ↦ H (x, 1)` of homogeneous coordinates, for an invertible matrix H.
+
+### pinhole_camera
+
+    pinhole_camera(pga, K, R = nothing, t = nothing; image_space = nothing)
+
+The camera `(u, 1) ∝ K (R x + t)`, which maps to a space with one dimension less.
+
+R and t take the coordinates of the world to those of the camera, which looks along its last axis. K is the calibration matrix.
+
+### map_points
+
+    map_points(f, x)
+
+The image of a point, or of the points in the columns of a matrix.
+
+### depths
+
+    depths(f, x)
+
+The last homogeneous coordinate of the image of a point, or of the points in the columns of a matrix. A camera sees a point if its depth is positive.
+
+### map_flat
+
+    map_flat(f, flat)
+
+The image of a point, line or other flat in the main form, where vectors are planes.
+
+### map_dual_flat
+
+    map_dual_flat(f, dual_flat)
+
+The image of a flat in the dual form, where vectors are points.
+
+### pull_back_flat
+
+    pull_back_flat(f, flat)
+
+All points whose image lies in a flat, in the main form: the line of sight of an image point, or the plane of an image line.
+
+### pull_back_dual_flat
+
+    pull_back_dual_flat(f, dual_flat)
+
+All points whose image lies in a flat, in the dual form.
+
+### linear_part
+
+    linear_part(f)
+
+The matrix L of an affine map `x ↦ L x + t`, as an `Outermorphism` between the Euclidean spaces.
+
+Its stretches, polar decomposition and pseudoinverse exist, but not those of the whole map, because the metric of PGA is degenerate.
+
+### camera_parameters
+
+    camera_parameters(camera) -> (calibration, rotation, translation)
+
+The calibration K, the rotation R and the translation t of a camera `(u, 1) ∝ K (R x + t)`, for example of a fitted one.
+
+K is upper triangular, with a positive diagonal and the last number 1. The determinant of R is 1 for a camera of the three-dimensional space.
+
+### try_to_motor
+
+    try_to_motor(f)
+
+The versor with the same effect on points, or `nothing` if the map is not a rigid motion or reflection.
 
 ## Other names
 

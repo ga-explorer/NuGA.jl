@@ -6,7 +6,7 @@ Euclidean geometry with affine subspaces, projective geometric algebra (PGA) and
 
 - [`AffineSubspace`](@ref): a point plus a Euclidean subspace.
 - [`PGaGeometricSpace`](@ref): the space ℝⁿ in the algebra of signature (n, 0, 1). Hyperplanes are vectors and points are the
-  intersection of n hyperplanes.
+  intersection of n hyperplanes. A [`PGaProjectiveMap`](@ref) is an affine map, a homography or a camera.
 - [`CanonicalCGaGeometricSpace`](@ref) and [`WittCGaGeometricSpace`](@ref): the space ℝⁿ in the algebra of signature
   (n + 1, 1). They have the same functions and differ only in the coordinates that they use: a diagonal metric with
   `(e₁, …, e_n, e₊, e₋)`, or a metric with the null pair `(e_o, −e_∞, e₁, …, e_n)`.
@@ -37,13 +37,15 @@ using ..NuGA: GeometryError, IdentityMetricSpace, as_vector, check_columns, chec
 using ..NuGA.LinAlg: Quaternion, DualQuaternion, rotation_part, translation_vector
 using ..NuGA.Calculus
 using ..NuGA.Algebra: to_subspace
+using ..NuGA.Outermorphisms
 using ..NuGA.Calculus: Tangent, constant_blade, from_frame, largest, rates_of, relative, scalar_and_rates
 import ..NuGA.Calculus: direction_count
-import ..NuGA: base_space, dimensions, distance, hodge_dual, is_orthogonal_to, is_same_subspace, project_vector, reflection,
+import ..NuGA: base_space, compose, dimensions, get_inverse, distance, hodge_dual, is_orthogonal_to, is_same_subspace, project_vector, reflection,
     subspace_dimensions, to_local_coordinates, to_world_coordinates, tolerances
 # The same names in the other modules are the same functions, so the modules can be used together.
 import ..NuGA.Algebra: center, direction, flat, point, project, squared_radius
 import ..NuGA.LinAlg: dual_line, dual_point, translation
+import ..NuGA.Outermorphisms: input_space, interpolate, map_matrix, output_space, to_outermorphism
 
 include("affine.jl")
 include("models.jl")
@@ -55,8 +57,11 @@ include("cga_versors.jl")
 include("components.jl")
 include("decoders.jl")
 include("motion_models.jl")
+include("projective_maps.jl")
 include("calculus.jl")
 include("exports.jl")
+export PGaProjectiveMap, affine_map, camera_parameters, depths, homography, is_affine, linear_part, map_dual_flat, map_flat, map_points, motor_map,
+    pinhole_camera, pull_back_dual_flat, pull_back_flat, try_to_motor
 export UNDEFINED, DIRECTION, TANGENT, FLAT, ROUND
 
 end # module Geometry

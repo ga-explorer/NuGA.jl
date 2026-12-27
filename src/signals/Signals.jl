@@ -27,6 +27,7 @@ using ..NuGA
 using ..NuGA: GeometryError, IdentityMetricSpace, eye, fft, ifft, fft_frequencies
 import ..NuGA: dimensions
 import ..NuGA.Algebra: invariant_planes
+import ..NuGA.Outermorphisms: polar_decomposition
 
 include("polar.jl")
 include("convolution.jl")
