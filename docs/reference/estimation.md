@@ -100,6 +100,18 @@ A fitted map and its uncertainty, from `fit_outermorphism` or `fit_projective_ma
 
 The covariance of the image of an exact point, because of the uncertainty of the map.
 
+### subspace_covariance
+
+    subspace_covariance(result::MapFitResult, subspace, covariance = nothing)
+
+The image of a subspace and its covariance as a `Gaussian`, because of the uncertainty of the map and of the subspace.
+
+The result has the coordinates of `SubspaceStates` in the output space, whose metric must be positive definite. `covariance` is the one of the subspace
+in the same kind of coordinates in the input space. Without it the subspace is exact. The two errors are independent.
+
+For a homography or a camera, the subspaces belong to Euclidean spaces of homogeneous coordinates: a point x is the vector `[x; 1]`, and a line is the span of
+two of them.
+
 ### fit_outermorphism
 
     fit_outermorphism(input_space, source, target, output_space = input_space; weights = nothing, loss = nothing, standard_deviation = nothing,

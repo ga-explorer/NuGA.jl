@@ -4,6 +4,7 @@ Written by `docs/make_reference.jl` from the docstrings.
 
 - [`src/outermorphisms/decompositions.jl`](#srcoutermorphismsdecompositionsjl)
 - [`src/outermorphisms/derivation.jl`](#srcoutermorphismsderivationjl)
+- [`src/outermorphisms/map_operations.jl`](#srcoutermorphismsmap_operationsjl)
 - [`src/outermorphisms/operators.jl`](#srcoutermorphismsoperatorsjl)
 - [`src/outermorphisms/outermorphism.jl`](#srcoutermorphismsoutermorphismjl)
 
@@ -30,15 +31,31 @@ The principal directions and stretches, as an `OutermorphismSvd`. Both metrics m
 
 ### condition_number
 
-    condition_number(f)
+    condition_number(f, k = 1)
 
-The largest stretch divided by the smallest one. It is infinite if a direction maps to 0. Also called `cond(f)`.
+The largest factor for the volume of a k-blade divided by the smallest one. It is infinite if a k-blade maps to 0.
+
+For `k = 1` these are the lengths of vectors, and `cond(f)` is the same number. For the grade of the whole space there is only one factor, so the number is 1.
 
 ### largest_gain
 
     largest_gain(d::OutermorphismSvd, k = 1)
 
 The largest factor for the volume of a k-blade: a length for `k = 1`, an area for 2, and so on.
+
+### smallest_gain
+
+    smallest_gain(d::OutermorphismSvd, k = 1)
+
+The smallest factor for the volume of a k-blade. It is 0 if a k-blade maps to 0.
+
+### distance_to_isometry
+
+    distance_to_isometry(f)
+
+`sqrt(Σ log² sᵢ)` for the stretches sᵢ: the size of the logarithm of the stretch (the Hencky strain).
+
+It is 0 for an isometry, and f and its inverse have the same distance. It is infinite if a vector maps to 0. Both metrics must be positive definite.
 
 ### input_subspace
 
@@ -179,6 +196,99 @@ The matrix of the derivation on k-vectors. The basis blades are in the order of 
     compound_matrix(f::Outermorphism, k)
 
 The matrix of the map on k-vectors. The basis blades are in the order of ascending bit masks.
+
+## src/outermorphisms/map_operations.jl
+
+Linear equations, means, orders, observers and time-dependent flows.
+
+### solve
+
+    solve(f::Outermorphism, y)
+
+The vector x with `f(x) = y`, for an invertible map. y can also be a matrix of column vectors. Also called `f \ y`.
+
+This is more accurate than `get_inverse`. See `solve_least_squares` for other maps.
+
+### solve_least_squares
+
+    solve_least_squares(f::Outermorphism, y)
+
+The shortest x for which `f(x)` is as near as possible to y. y is a vector or a matrix of column vectors.
+
+Lengths are those of the two metrics, as in `pseudoinverse`, so the output metric can hold the weights of measurements.
+
+### get_order
+
+    get_order(f::Outermorphism, max_order = 120)
+
+The smallest `k > 0` with `f^k = 1`, or `nothing` if there is none up to `max_order`.
+
+### is_finite_order
+
+    is_finite_order(f::Outermorphism, max_order = 120)
+
+True if the map returns to the identity after at most `max_order` steps. See `get_order`.
+
+### conjugate_by
+
+    conjugate_by(f::Outermorphism, g::Outermorphism)
+
+The same map for another observer, `g * f * inv(g)` for an invertible map g from the space of f to the one of the observer.
+
+### volume_preserving_part
+
+    volume_preserving_part(f::Outermorphism)
+
+The map `f / |det f|^(1/n)`, whose determinant is 1 or −1. In mechanics it is the isochoric part of a deformation.
+
+### BoostAndRotation
+
+    BoostAndRotation
+
+The parts `f = boost * rotation` of an isometry of a Lorentzian space for one observer, from `boost_and_rotation`.
+
+Fields: `observer` (the unit vector of the time axis), `boost`, `rotation` (which acts first), `rapidity` (the angle φ ≥ 0 of the boost), `velocity` (of the
+image of the observer in units of the speed of light, orthogonal to the observer and with the length `tanh φ`) and `bivector` (its exponential is the boost).
+
+### boost_and_rotation
+
+    boost_and_rotation(f::Outermorphism, observer)
+
+The parts `f = boost * rotation` for an observer in a Lorentzian space, as a `BoostAndRotation`.
+
+`observer` is the vector of the time axis. The rotation keeps this vector, and the boost turns it into its image. f must be an isometry that does not
+reverse the time direction.
+
+### random_outermorphism
+
+    random_outermorphism(rng, input, singular_values, output = input)
+
+A random map with given stretches between spaces with positive definite metrics.
+
+There is one number for each dimension of the smaller space. Two orthonormal frames are drawn, one for each space.
+
+### mean_map
+
+    mean_map(maps; weights = nothing, max_iterations = 200)
+
+The map m with `Σ wᵢ log(m⁻¹ fᵢ) = 0`, for invertible maps between the same two spaces.
+
+For rotations about one axis it has the mean angle, and for commuting stretches the geometric mean. If all maps are composed with a map on either side, so
+is the mean. For similitudes it is a similitude. Raises an `ArgumentError` if the maps are too far apart for a mean, for example if their determinants have
+different signs.
+
+### magnus_exp
+
+    magnus_exp(derivation, start, stop, steps = 1)
+    magnus_exp(times, derivations)
+
+The flow from the time `start` to `stop` of a derivation that depends on the time: the map Φ with `X(stop) = Φ(X(start))` for `X' = D(t)(X)`.
+
+`derivation` is a function that returns an `OuterDerivation`. Each step uses the Magnus expansion of fourth order: D at two times and one commutator.
+The error falls as `steps^-4`. If all D(t) generate isometries, the result is an isometry for any number of steps.
+
+The second form takes the derivation at some increasing times. Between them it is a cubic polynomial through the four nearest ones, so the error falls with
+the fourth power of their distance.
 
 ## src/outermorphisms/operators.jl
 

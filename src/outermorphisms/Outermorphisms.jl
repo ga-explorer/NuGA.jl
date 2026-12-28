@@ -31,6 +31,7 @@ write `Outermorphisms.Outermorphism` and `Algebra.Outermorphism`.
 module Outermorphisms
 
 using LinearAlgebra
+using Random: AbstractRNG, randn
 using ..NuGA
 using ..NuGA: GeometryError, Space, as_matrix, as_vector, blade_from_image, check_square, column_norms, eye, map_from_canonical,
     map_to_canonical, matrix_exponential
@@ -45,6 +46,7 @@ include("outermorphism.jl")
 include("operators.jl")
 include("decompositions.jl")
 include("derivation.jl")
+include("map_operations.jl")
 include("exports.jl")
 
 end # module Outermorphisms

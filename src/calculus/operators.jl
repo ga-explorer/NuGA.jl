@@ -14,14 +14,44 @@ derivative_of(r, ::Integer) = throw(ArgumentError("The function returned a $(typ
 value_of(r::Union{AnyJet,Multivector,Real}) = value(r)
 value_of(r::Union{Tuple,AbstractVector}) = map(value_of, r)
 
+# The result of a function whose arguments carry derivatives in the variables of one operator
+struct Evaluation
+    truncation::Truncation
+    is_plain::Bool  # the point has no derivatives
+    result::Any
+end
+function Evaluation(f, t::Truncation, values, terms)
+    # The function may contain the variable of an outer derivative. Its derivatives must not mix with the new ones, so the new series always
+    # goes inside the series of the outer derivative.
+    outer = get(task_local_storage(), :nuga_truncation, nothing)
+    is_plain = all(x -> x isa Multivector, values) && all(p -> last(p) isa Multivector, Iterators.flatten(terms))
+    jets = nested_jets(t, values, terms, outer)
+    whole = jets[1].truncation
+    return Evaluation(whole, is_plain, task_local_storage(() -> f(jets...), :nuga_truncation, whole))
+end
+# Derivative k; zero if the function returned a constant. If the point already had derivatives, the result has them too.
+derivative_of(e::Evaluation, k::Integer) = part_of(e, e.result, k)
+part_of(e::Evaluation, r::Union{Tuple,AbstractVector}, k) = map(x -> part_of(e, x, k), r)
+part_of(::Evaluation, r, k) = k == 0 ? value_of(r) : derivative_of(r, k)
+function part_of(e::Evaluation, r::AnyJet, k)
+    if r.truncation != e.truncation  # it depends on the outer variables only
+        return k == 0 ? r : zero(value(r))
+    end
+    e.truncation.outer === nothing && return derivative(r, k)
+    x = inner_derivative(r, k)
+    return e.is_plain && all(iszero_coefficient, @view x.coefficients[2:end]) ? value(x) : x
+end
+iszero_coefficient(x::Real) = iszero(x)
+iszero_coefficient(x::Multivector) = Algebra.is_zero(x)
+
 # ----------------------------------------------------------------------------------------------------- differentials
 
 """
     differential(F, X, A)
 
 `A ∗ ∂F(X)`, the derivative of F at X in the direction A. The function must work on [`MultivectorJet`](@ref)s, which any function written
-with the functions and operators of multivectors does. For a function of several multivectors, X and A are tuples or vectors of the same
-length.
+with the functions and operators of multivectors does. This includes the operators of this module: the point can carry derivatives, so
+`curl(y -> curl(f, y), x)` is an exact second derivative. For a function of several multivectors, X and A are tuples or vectors of the same length.
 
     differential(f, x, tangent)
 
@@ -33,50 +63,43 @@ differential(f, x, a) = value_and_differential(f, x, a)[2]
 
 `(F(X), A ∗ ∂F(X))` from one evaluation of F.
 """
-value_and_differential(f, x::Multivector, a::Multivector) = (r = f(multivector_variable(x, a)); (value_of(r), derivative_of(r, 1)))
-const Multivectors = Union{Tuple{Vararg{Multivector}},AbstractVector{Multivector}}
+value_and_differential(f, x::AnyMultivector, a::AnyMultivector) = value_and_differential(f, (x,), (a,))
+const Multivectors = Union{Tuple{Vararg{AnyMultivector}},AbstractVector{<:AnyMultivector}}
 function value_and_differential(f, xs::Multivectors, directions::Multivectors)
-    r = f(variables(xs, directions, 1)...)
-    return value_of(r), derivative_of(r, 1)
+    r = evaluate_along(f, xs, directions, 1)
+    return derivative_of(r, 0), derivative_of(r, 1)
 end
-function variables(xs, directions, order)
+function evaluate_along(f, xs, directions, order)
     length(xs) == length(directions) || throw(DimensionMismatch("Each argument needs a direction."))
-    return [multivector_variable(x, a; order) for (x, a) in zip(xs, directions)]
+    isempty(xs) && throw(ArgumentError("The function needs at least one argument."))
+    return Evaluation(f, taylor_truncation(order), xs, [order > 0 ? [1 => a] : Pair{Int,Multivector}[] for a in directions])
 end
 """
     higher_differential(F, X, A, order)
 
 `(A ∗ ∂)^order F(X)`, the derivative of the given order along one direction.
 """
-higher_differential(f, x::Multivector, a::Multivector, order::Integer) = higher_differential(f, (x,), (a,), order)
-function higher_differential(f, xs::Multivectors, directions::Multivectors, order::Integer)
-    r = f(variables(xs, directions, order)...)
-    return order == 0 ? value_of(r) : derivative_of(r, order)
-end
+higher_differential(f, x::AnyMultivector, a::AnyMultivector, order::Integer) = higher_differential(f, (x,), (a,), order)
+higher_differential(f, xs::Multivectors, directions::Multivectors, order::Integer) = derivative_of(evaluate_along(f, xs, directions, order), order)
 """
     mixed_differential(F, X, directions)
 
 `A_1∗∂ A_2∗∂ … F(X)` for different directions.
 """
-function mixed_differential(f, x::Multivector, directions)
+function mixed_differential(f, x::AnyMultivector, directions)
     t = multilinear_truncation(length(directions))
-    c = fill(zero(x), length(t))
-    c[1] = x
-    for (i, d) in enumerate(directions)
-        c[(1<<(i-1))+1] = d
-    end
-    return derivative_of(f(MultivectorJet(t, c)), length(t) - 1)
+    return derivative_of(Evaluation(f, t, (x,), [[1 << (i - 1) => d for (i, d) in enumerate(directions)]]), length(t) - 1)
 end
 """
     second_differential(F, X, A, B)
 
 `F_AB(X) = B∗∂ A∗∂ F(X)`. It is symmetric in A and B.
 """
-second_differential(f, x::Multivector, a::Multivector, b::Multivector) = mixed_differential(f, x, (a, b))
+second_differential(f, x::AnyMultivector, a::AnyMultivector, b::AnyMultivector) = mixed_differential(f, x, (a, b))
 
 # ---------------------------------------------------------------------------------------- the multivector derivative
 
-function variable_dimension(x::Multivector, n::Union{Nothing,Integer})
+function variable_dimension(x::AnyMultivector, n::Union{Nothing,Integer})
     d = dimension(algebra(x))
     m = n === nothing ? d : Int(n)
     m === nothing && throw(ArgumentError("The algebra has no fixed dimension; pass n."))
@@ -144,15 +167,15 @@ function summation_basis(ga, n, grades, within, pairing, products = 1)
     return blade_pairs(ga, n, ks, frame, reciprocal)
 end
 # The derivatives of F along several directions, from one evaluation
-function directional(f, x::Multivector, directions)
+function directional(f, x::AnyMultivector, directions)
     isempty(directions) && return []
-    r = f(multivector_from_directions(x, directions))
+    r = Evaluation(f, direction_truncation(length(directions)), (x,), [collect(enumerate(directions))])
     return [derivative_of(r, k) for k in eachindex(directions)]
 end
 function sum_over_basis(term, f, x, grades, within, n, pairing)
     basis = summation_basis(algebra(x), variable_dimension(x, n), grades, within, pairing)
     slopes = directional(f, x, first.(basis))
-    return foldl(+, (term(up, d) for ((_, up), d) in zip(basis, slopes)); init = zero(x))
+    return foldl(+, (term(up, d) for ((_, up), d) in zip(basis, slopes)); init = zero(value(x)))
 end
 
 """
@@ -166,12 +189,13 @@ The result depends on the space that X can vary in. By default this is the whole
 A degenerate metric has no reciprocal vectors, which is an error. `pairing = :euclidean` uses the reciprocal vectors of the Euclidean metric
 instead. All products still use the metric of the algebra.
 """
-function derivative(f, x::Multivector; grades = nothing, within = nothing, side::Symbol = :left, n = nothing, pairing::Symbol = :metric)
+function derivative(f, x::AnyMultivector; grades = nothing, within = nothing, side::Symbol = :left, n = nothing, pairing::Symbol = :metric)
     side in (:left, :right) || throw(ArgumentError("side must be :left or :right."))
     return sum_over_basis((up, d) -> side === :left ? up * d : d * up, f, x, grades, within, n, pairing)
 end
-check_vector(x::Multivector) = is_k_vector(x, 1) || throw(ArgumentError("x must be a vector."))
-as_factor(::Multivector, d::Multivector) = d
+check_vector(x::AnyMultivector) = is_k_vector(x, 1) || throw(ArgumentError("x must be a vector."))
+as_factor(::Multivector, d::AnyMultivector) = d
+as_factor(up::Multivector, d::ScalarJet) = scalar_to_multivector(algebra(up), d)
 as_factor(up::Multivector, d::Real) = scalar(algebra(up), d)
 function part_product(part::Symbol)
     part === :full && return gp
@@ -189,7 +213,7 @@ end
 `∂F = Σ x^i ∂_i F` for the tangent vectors x_i of a surface and their reciprocal vectors, at a [`ManifoldPoint`](@ref). `covariant = true`
 projects the result onto the tangent space, which gives the derivative ∇F of a field in the surface.
 """
-function vector_derivative(f, x::Multivector; part::Symbol = :full, within = nothing, n = nothing, pairing::Symbol = :metric)
+function vector_derivative(f, x::AnyMultivector; part::Symbol = :full, within = nothing, n = nothing, pairing::Symbol = :metric)
     product = part_product(part)
     check_vector(x)
     return sum_over_basis((up, d) -> product(up, as_factor(up, d)), f, x, 1, within, n, pairing)
@@ -202,19 +226,19 @@ end
 For a vector, bivector, blade or similitude x of a quadratic space the result is a tangent, see [`tangent`](@ref). `gradient(point, field)` is
 the gradient on a surface.
 """
-gradient(f, x::Multivector; options...) = vector_derivative(f, x; options...)
+gradient(f, x::AnyMultivector; options...) = vector_derivative(f, x; options...)
 """
     divergence(F, x; …)
 
 `∂·F(x)`, by the left contraction. It lowers every grade by one. `divergence(point, field)` is the covariant divergence on a surface.
 """
-divergence(f, x::Multivector; options...) = vector_derivative(f, x; part = :inner, options...)
+divergence(f, x::AnyMultivector; options...) = vector_derivative(f, x; part = :inner, options...)
 """
     curl(F, x; …)
 
 `∂∧F(x)`. It raises every grade by one. `curl(point, field)` is the covariant curl on a surface.
 """
-curl(f, x::Multivector; options...) = vector_derivative(f, x; part = :outer, options...)
+curl(f, x::AnyMultivector; options...) = vector_derivative(f, x; part = :outer, options...)
 """
     laplacian(F, x; within = nothing, n = nothing, pairing = :metric)
 
@@ -225,14 +249,14 @@ curl(f, x::Multivector; options...) = vector_derivative(f, x; part = :outer, opt
 `∇·∇F`, the Laplacian of the covariant derivative on a surface. For a function with real values this is the Laplace-Beltrami operator. The
 multivectors of the field must belong to the surface.
 """
-function laplacian(f, x::Multivector; within = nothing, n = nothing, pairing::Symbol = :metric)
+function laplacian(f, x::AnyMultivector; within = nothing, n = nothing, pairing::Symbol = :metric)
     check_vector(x)
     ga = algebra(x)
     frame, reciprocal = derivative_frames(ga, variable_dimension(x, n), within, pairing)
     # ∂² = Σ g^{ij} a_i·∂ a_j·∂. In the eigenvectors of g^{ij} only second derivatives along one direction are left.
     gram = frame_gram(ga, reciprocal, pairing)
     weights, axes = eigen(Symmetric((gram + gram') / 2))
-    isempty(weights) && return zero(x)
+    isempty(weights) && return zero(value(x))
     return sum(higher_differential(f, x, vector(ga, u), 2) * w for (w, u) in zip(weights, eachcol(frame * axes)))
 end
 """
@@ -240,8 +264,8 @@ end
 
 The adjoint `F̄(B) = ∂F ∗ B` of the differential, for which `B ∗ F(A) = F̄(B) ∗ A`.
 """
-adjoint_derivative(f, x::Multivector, b::Multivector; grades = nothing, within = nothing, n = nothing, pairing::Symbol = :metric) =
-    sum_over_basis((up, d) -> up * (d isa Multivector ? sp(d, b) : d * scalar_part(b)), f, x, grades, within, n, pairing)
+adjoint_derivative(f, x::AnyMultivector, b::AnyMultivector; grades = nothing, within = nothing, n = nothing, pairing::Symbol = :metric) =
+    sum_over_basis((up, d) -> up * (d isa AnyMultivector ? sp(d, b) : d * scalar_part(b)), f, x, grades, within, n, pairing)
 
 """
     simplicial_derivative(F, vectors; n = nothing, pairing = :metric)
@@ -260,13 +284,9 @@ function simplicial_derivative(f, arguments::Multivectors; n = nothing, pairing:
     total = zero_multivector(ga)
     for index in Iterators.product(ntuple(_ -> 1:m, r)...)
         allunique(index) || continue  # the outer product of equal reciprocal vectors is zero
-        jets = map(1:r) do i
-            c = fill(zero_multivector(ga), length(t))
-            c[1], c[(1<<(i-1))+1] = arguments[i], basis[index[i]][1]
-            MultivectorJet(t, c)
-        end
+        terms = [[1 << (i - 1) => basis[index[i]][1]] for i in 1:r]
         up = foldl((u, j) -> op(basis[j][2], u), index; init = scalar(ga))
-        total += up * derivative_of(f(jets...), length(t) - 1)
+        total += up * derivative_of(Evaluation(f, t, arguments, terms), length(t) - 1)
     end
     return total / factorial(float(r))
 end

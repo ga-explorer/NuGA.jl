@@ -1,11 +1,11 @@
 # The results that NuGA.jl, NuGApy and the C# library NuGA.NET must share, up to 1e-10.
 
 using NuGA.Geometry
-using NuGA.Algebra: Algebra, GeometricAlgebra, multivector
+using NuGA.Algebra: Algebra, GeometricAlgebra, Multivector, QuadraticForm, blade_term, euclidean, multivector, scalar_part, vector, vectors
 using NuGA.LinAlg: LinAlg, DualQuaternion, Quaternion, from_axis_angle, from_yaw_pitch_roll, motion, screw, sclerp, then
 using NuGA.Symmetry
-using NuGA.Outermorphisms, NuGA.Estimation, NuGA.Filtering
-using NuGA.Calculus: SubspaceTangent
+using NuGA.Outermorphisms, NuGA.Forms, NuGA.Estimation, NuGA.Filtering
+using NuGA.Calculus
 
 const REFERENCE = TOML.parsefile(joinpath(@__DIR__, "fixtures", "csharp.toml"))
 rows_of(x) = permutedims(reduce(hcat, [Float64.(r) for r in x]))
@@ -203,6 +203,102 @@ function fit_results(c)
     return results
 end
 
+function operation_results(c)
+    x, y, s = SylvesterQuadraticSpace(c["metric_in"]), SylvesterQuadraticSpace(c["metric_out"]), from_signature(3, 1, 0)
+    f, g = Outermorphism(x, y, c["a"]), Outermorphism(s, c["square"])
+    d, e, h = (OuterDerivation(s, c[k]) for k in ("p", "q", "c"))
+    turn(d) = exp(from_bivector(OuterDerivation, skew_bivector(d)))
+    generator(t) = d + sin(3t) * e + t^2 * h
+    weights, times = vec(c["weights"]), vec(c["times"])
+    moving = boost_and_rotation(turn(d), vec(c["observer"]))
+    shift = Outermorphism(s, [Float64(mod(i, 4) + 1 == j) for i in 1:4, j in 1:4])
+    return Dict("solution" => g \ c["y"][1:4, :], "least_squares" => solve_least_squares(f, c["y"]), "smallest_gain" => smallest_gain(svd(f), 2),
+        "condition" => condition_number(f, 2), "distance" => distance_to_isometry(f), "volume_preserving" => Matrix(volume_preserving_part(g)),
+        "conjugate" => Matrix(conjugate_by(exp(d), g)), "order" => get_order(conjugate_by(shift, g)),
+        "mean" => Matrix(mean_map([exp(d), exp(e), exp(h)]; weights)),
+        "mean_similitude" => Matrix(mean_map([turn(d), scaling_outermorphism(s, 2) * turn(e), turn(h)]; weights)),
+        "boost" => Matrix(moving.boost), "rotation" => Matrix(moving.rotation), "rapidity" => moving.rapidity, "velocity" => moving.velocity,
+        "boost_bivector" => coefficients_matrix(moving.bivector), "magnus" => Matrix(magnus_exp(generator, 0.2, 1.5, 3)),
+        "magnus_samples" => Matrix(magnus_exp(times, generator.(times))))
+end
+
+function coning_results(c)
+    s = ExtendedPoseStates()
+    r, t = decode_pose(s, change_versor(s, vec(c["change"])))
+    f = InertialFilter(r, t[:, 1], t[:, 2], repeat([0.01, 0.04, 0.09]; inner = 3); biases = fill(0.01, 6), bias_covariance = 1e-3, coning_correction = true)
+    for k in 1:4
+        predict_inertial!(f, c["w"][k, :], c["a"][k, :], k == 2 ? 0.2 : 0.1, 1e-3)
+    end
+    p = pose_parts(f)
+    return Dict("rotation" => p.rotation, "velocity" => p.velocity, "position" => p.position, "covariance" => covariance_matrix(estimate(f).covariance))
+end
+
+function subspace_covariance_results(c)
+    x, y = SylvesterQuadraticSpace(c["metric_in"]), SylvesterQuadraticSpace(c["metric_out"])
+    fit, blade = fit_outermorphism(x, permutedims(c["source"]), permutedims(c["target"]), y), subspace(x, c["plane"])
+    others = [subspace(y, c["others"][:, 2k-1:2k]) for k in 1:3]
+    exact, uncertain = subspace_covariance(fit, blade), subspace_covariance(fit, blade, 1e-4)
+    return Dict("image" => orthogonal_projector(exact.mean), "exact" => [distance(exact, b) for b in others], "uncertain" => [distance(uncertain, b) for b in others])
+end
+
+function form_results(c)
+    s = SylvesterQuadraticSpace(c["metric"])
+    b, stiffness, mass = (BilinearForm(s, c[k]) for k in ("matrix", "stiffness", "mass"))
+    x, y, a, u, symmetric = vec(c["x"]), vec(c["y"]), c["a"], subspace(s, c["u"]), symmetric_part(b)
+    axes, modes = principal_axes(symmetric), principal_axes(stiffness, mass)
+    degenerate = BilinearForm(s, a * Diagonal([1, -2, 0]) * a')
+    return Dict("value" => b(x, y), "quadratic" => evaluate_quadratic(b, x), "many" => evaluate_many(b, c["u"], c["v"]),
+        "blades" => evaluate_blades(b, u, subspace(s, c["v"], 2.0)), "compound" => compound_matrix(b, 2),
+        "pull_back" => Matrix(pull_back(Outermorphism(EuclideanQuadraticSpace(3), s, a), b)), "operator" => Matrix(to_operator(b)),
+        "bivector" => coefficients_matrix(to_bivector(b)), "from_bivector" => Matrix(from_bivector(BilinearForm, bivector(s, c["c"]))),
+        "signatures" => Float64[signature(symmetric)..., signature(degenerate)..., rank(degenerate)], "radical" => orthogonal_projector(radical(degenerate)),
+        "complement" => orthogonal_projector(orthogonal_complement(b, u)), "principal_values" => axes.values,
+        "principal_plane" => orthogonal_projector(axes_subspace(axes, 2:3)), "modes" => modes.values,
+        "softest_mode" => orthogonal_projector(axes_subspace(modes, 1)), "nearest_positive" => Matrix(nearest_positive(b)),
+        "limited" => Matrix(nearest_positive(b, 0.3, mass)))
+end
+
+function integration_results(c)
+    ga, space, r = GeometricAlgebra(QuadraticForm([-1 0 0; 0 1 0; 0 0 1])), euclidean(GeometricAlgebra, 3), Dict{String,Any}()
+    dense(x::Multivector) = [x[[i for i in 1:3 if (mask >> (i - 1)) & 1 == 1]] for mask in 0:7]
+    dense(a::AlternatingForm) = dense(a.components)
+    constant = foldl(+, (blade_term(ga, [i for i in 1:3 if (mask >> (i - 1)) & 1 == 1], v) for (mask, v) in zip(0:7, c["c"])))
+    x, y, apex, columns = vector(ga, vec(c["x"])), vector(ga, vec(c["y"])), vector(ga, vec(c["corner"])), vectors(ga, c["frame"])
+    field(p) = p * constant * p + constant * sin(p[1])
+    bend(u...) = foldl(+, (columns[i] * (t + 0.3 * sin(t * u[mod1(i + 1, length(u))])) for (i, t) in enumerate(u)); init = apex)
+    patch(m, simplex = false) = parametrized_domain(bend, fill((0, 1), m); simplex)
+    r["curl_curl"] = dense(curl(p -> curl(field, p), x))
+    r["square"] = dense(vector_derivative(p -> vector_derivative(field, p), x))
+    r["divergence_gradient"] = scalar_part(divergence(p -> gradient(q -> scalar_part(q * q) * cos(q[2]), p), x))
+    for k in 0:3
+        w = DifferentialForm(ga, k, p -> grade(field(p), k))
+        r["hodge_$k"], r["laplacian_$k"] = dense(hodge_dual(w)(x)), dense(laplacian(w)(x))
+        plane = GeometricAlgebra(QuadraticForm([-1 0; 0 1]))
+        r["pull_back_$k"] = k > 2 ? 0.0 : [(z = pull_back(q -> bend(q[1], q[2]), plane, w)(vector(plane, vec(c["y"]))).components;
+            [z[Int[]], z[1], z[2], z[1, 2]]); zeros(4)]
+        if k > 0
+            r["codifferential_$k"] = dense(codifferential(w)(x))
+            r["integral_$k"], r["simplex_$k"] = integrate(w, patch(k); order = 6), integrate(w, patch(k, true); order = 6)
+            r["flat_$k"] = integrate(w, simplex_domain([apex; columns[1:k]]); order = 6)
+        end
+        k == 3 && continue
+        d = exterior_derivative(w)
+        r["derivative_$k"], r["boundary_$k"] = dense(d(x)), integrate(w, boundary(patch(k + 1)); order = 6)
+        r["potential_$k"] = dense(potential(d, apex; order = 8)(x))
+    end
+    mesh = mesh_domain(space, permutedims(c["points"]), [(1, 2, 3), (1, 3, 4), (1, 4, 2), (2, 5, 3), (3, 5, 4), (4, 5, 2)])
+    direction = vec(c["density"])
+    solid, shell = moments(cone(mesh, vector(space, vec(c["x"]))); signed = true), moments(mesh)
+    weighted = moments(mesh, p -> 1 + dot(to_vector(p, 3), direction)^2; order = 4)
+    r["shell_mass"], r["shell_centroid"], r["shell_second"] = shell.mass, dense(shell.centroid), shell.second_moment
+    r["solid_mass"], r["solid_centroid"] = solid.mass, dense(solid.centroid)
+    r["solid_inertia"] = Matrix(inertia_form(EuclideanQuadraticSpace(3), solid, vector(space, direction)))
+    r["weighted_mass"], r["weighted_second"] = weighted.mass, weighted.second_moment
+    r["measure"], r["directed_measure"] = measure(patch(2); order = 6), dense(directed_measure(patch(2); order = 6))
+    r["adaptive"] = integrate_adaptive(p -> sqrt(abs(p[1] - apex[1])), patch(1)).value
+    return r
+end
+
 @testset "Results of NuGA.NET" begin
     for family in ("canonical", "euclidean", "witt", "degenerate", "sylvester")
         compare("space-$family", c -> space_results(family, c))
@@ -220,4 +316,9 @@ end
     compare("outermorphism-functions", function_results)
     compare("outermorphism-generators", generator_results)
     compare("outermorphism-fits", fit_results, 1e-7)    # the iterations stop far below the noise, but above the rounding errors
+    compare("outermorphism-operations", operation_results)
+    compare("filter-coning", coning_results)
+    compare("outermorphism-covariance", subspace_covariance_results, 1e-8)
+    compare("bilinear-form", form_results)
+    compare("integration-and-forms", integration_results)
 end

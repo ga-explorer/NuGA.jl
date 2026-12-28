@@ -37,6 +37,13 @@ algebra(x::MultivectorJet) = algebra(value(x))
 derivative(x::MultivectorJet, k::Integer = 1) = (f = x.truncation.factors[k+1]; f == 1.0 ? x.coefficients[k+1] : x.coefficients[k+1] * f)
 Base.getindex(x::MultivectorJet, i::AbstractVector{<:Integer}) = ScalarJet(x.truncation, [c[i] for c in x.coefficients])
 Base.getindex(x::MultivectorJet, i::Integer...) = x[collect(Int, i)]
+function inner_derivative(x::MultivectorJet, k::Integer = 1)
+    t = x.truncation
+    f, c = t.inner.factors[k+1], x.coefficients[k+1:length(t.inner):end]
+    return MultivectorJet(t.outer, f == 1.0 ? c : c .* f)
+end
+is_k_vector(x::MultivectorJet, k::Integer) = all(c -> is_k_vector(c, k), x.coefficients)
+span_dimension(x::MultivectorJet) = maximum(span_dimension, x.coefficients)
 scalar_part(x::MultivectorJet) = ScalarJet(x.truncation, scalar_part.(x.coefficients))
 Base.broadcastable(x::MultivectorJet) = Ref(x)
 Base.:(==)(x::MultivectorJet, y::MultivectorJet) = x.truncation == y.truncation && x.coefficients == y.coefficients
@@ -44,11 +51,11 @@ Base.hash(x::MultivectorJet, h::UInt) = hash(x.coefficients, hash(x.truncation, 
 Base.show(io::IO, x::MultivectorJet) = print(io, "MultivectorJet(", x.truncation, ", ", join(x.coefficients, ", "), ")")
 
 new_jet(x::MultivectorJet, c) = MultivectorJet(x.truncation, c)
+new_jet(::MultivectorJet, t::Truncation, c) = MultivectorJet(t, c)
 with_value(x::MultivectorJet, v::Multivector) = new_jet(x, [v; @view x.coefficients[2:end]])
 lift(x::MultivectorJet, v::Multivector) = constant_jet(x.truncation, v)
 lift(x::MultivectorJet, v::Real) = lift(x, scalar(algebra(x), v))
-lift(x::MultivectorJet, v::MultivectorJet) = (same_truncation(x, v); v)
-lift(x::MultivectorJet, v::ScalarJet) = (same_truncation(x, v); scalar_to_multivector(algebra(x), v))
+lift(x::MultivectorJet, v::ScalarJet) = scalar_to_multivector(algebra(x), v)
 """The jet of a number as a multivector of grade 0."""
 scalar_to_multivector(ga, x::ScalarJet) = MultivectorJet(x.truncation, [scalar(as_algebra(ga), c) for c in x.coefficients])
 
@@ -82,7 +89,7 @@ end
 Any product of jets that is linear in both factors, by the product rule.
 """
 function bilinear(product, x::MultivectorJet, y::MultivectorJet)
-    same_truncation(x, y)
+    x, y = align(x, y)
     a, b = x.coefficients, y.coefficients
     zero_value = zero(a[1])
     return new_jet(x, Multivector[
@@ -91,7 +98,7 @@ function bilinear(product, x::MultivectorJet, y::MultivectorJet)
     ])
 end
 function scalar_bilinear(product, x::MultivectorJet, y::MultivectorJet)
-    same_truncation(x, y)
+    x, y = align(x, y)
     return ScalarJet(x.truncation, [sum(product(x.coefficients[i], y.coefficients[j]) for (i, j) in pairs) for pairs in x.truncation.pairs])
 end
 for (f, combine) in ((:gp, :bilinear), (:op, :bilinear), (:lcp, :bilinear), (:rcp, :bilinear), (:fdp, :bilinear), (:hip, :bilinear),
@@ -118,7 +125,7 @@ for (operator, f) in ((:∧, :op), (:(Base.:|), :lcp))
     @eval $operator(x::Union{Multivector,ScalarJet,Real}, y::MultivectorJet) = $f(x, y)
 end
 for operator in (:+, :-)
-    @eval Base.$operator(x::MultivectorJet, y::MultivectorJet) = (same_truncation(x, y); new_jet(x, map($operator, x.coefficients, y.coefficients)))
+    @eval Base.$operator(x::MultivectorJet, y::MultivectorJet) = ((x, y) = align(x, y); new_jet(x, map($operator, x.coefficients, y.coefficients)))
     @eval Base.$operator(x::MultivectorJet, y::Union{Multivector,ScalarJet,Real}) = $operator(x, lift(x, y))
     @eval Base.$operator(x::Union{Multivector,ScalarJet,Real}, y::MultivectorJet) = $operator(lift(y, x), y)
     @eval Base.$operator(x::Multivector, y::ScalarJet) = $operator(constant_jet(y.truncation, x), y)
@@ -204,7 +211,7 @@ end
     outermorphism_of(images, X)
 
 The outermorphism that maps the basis vector i to `images[i]`, applied to X. The images, X or both may be jets, so this differentiates with
-respect to the linear map as well.
+respect to the linear map as well. The images may belong to another algebra than X.
 """
 function outermorphism_of(images::AbstractVector, x::Union{Multivector,MultivectorJet})
     cache = Dict{Blade,Any}()
@@ -218,11 +225,29 @@ function outermorphism_of(images::AbstractVector, x::Union{Multivector,Multivect
     parts = x isa MultivectorJet ? x.coefficients : [x]
     blades = sort!(unique(reduce(vcat, (c.blades for c in parts); init = Blade[])))
     all(b -> Algebra.blade_bits(b) <= length(images), blades) || throw(ArgumentError("X uses basis vectors without an image."))
-    k = findfirst(v -> v isa MultivectorJet, images)
-    total = x isa MultivectorJet ? lift(x, 0.0) : k === nothing ? zero(x) : lift(images[k], 0.0)
+    total = zero(value(isempty(images) ? x : images[1]))
     for b in blades
         c = x[indices_of(b)]
-        total = total + (b == 0 ? c : image(b) * c)
+        total = total + (b != 0 ? image(b) * c : c isa ScalarJet ? scalar_to_multivector(algebra(total), c) : c)
     end
     return total
+end
+
+const AnyMultivector = Union{Multivector,MultivectorJet}
+
+# For each value the jet value + Σ t_k·term for the pairs k => term in terms, with the coefficients k of a truncation. The values and the terms may
+# carry derivatives already. The results then have a product of truncations, whose inner series has the new derivatives. `outer` is a truncation that
+# the results must begin with.
+function nested_jets(t::Truncation, values, terms, outer::Union{Nothing,Truncation})
+    for x in Iterators.flatten((values, (last(p) for d in terms for p in d)))
+        x isa MultivectorJet && (outer = outer === nothing ? x.truncation : common_truncation(outer, x.truncation))
+    end
+    whole = outer === nothing ? t : product_truncation(outer, t)
+    return map(collect(zip(values, terms))) do (x, d)
+        c = fill(zero(value(x)), length(whole))
+        for (k, v) in Iterators.flatten(((0 => x,), d))
+            v isa MultivectorJet ? (c[k+1:length(t):end] = embed(v, outer).coefficients) : (c[k+1] = v)
+        end
+        MultivectorJet(whole, c)
+    end
 end

@@ -30,6 +30,9 @@ The code blocks of this guide form one program and run in the tests. A comment `
 18. [Symmetric systems and polyphase signals](#18-symmetric-systems-and-polyphase-signals)
 19. [Validations](#19-validations)
 20. [Performance and reproducibility](#20-performance-and-reproducibility)
+21. [Linear maps between spaces](#21-linear-maps-between-spaces)
+22. [Bilinear forms](#22-bilinear-forms)
+23. [Integrals and differential forms](#23-integrals-and-differential-forms)
 
 ## 1. Overview
 
@@ -49,6 +52,7 @@ The storage grows with n², not with 2ⁿ, so spaces with hundreds of dimensions
 | `NuGA` | spaces, blades, bivectors, similitudes, coordinate changes | `src/spaces`, `subspaces`, `bivectors`, `similitudes`, `converters` |
 | `NuGA.Geometry` | affine subspaces, PGA, CGA | `src/geometry` |
 | `NuGA.Outermorphisms` | linear maps between two spaces | `src/outermorphisms` |
+| `NuGA.Forms` | bilinear, alternating and differential forms | `src/forms` |
 | `NuGA.Algebra` | multivectors with sums of any grades | `src/algebra` |
 | `NuGA.LinAlg` | quaternions, dual quaternions, maps given by planes and directions | `src/linalg` |
 | `NuGA.Symmetry` | operators on signals that commute with a symmetry group | `src/symmetry` |
@@ -769,10 +773,12 @@ tr(log(stretch)), log(det(stretch))                            # → (0.07696, 0
 | properties | `rank`, `kernel`, `image`, `det`, `sign_and_log_determinant`, `adjugate`, `volume_factor`, `tr`, `characteristic_coefficients`, `symmetric_part`, `skew_part`, `skew_bivector`, `get_invariant_eigenspaces` |
 | classification | `classify`, `is_automorphism`, `is_isometry`, `is_similitude`, `is_rotation`, `is_scaling`, `is_projection`, `is_orthogonal_projection`, `is_involution`, `is_self_adjoint`, `is_skew_adjoint`, `is_normal`, … |
 | conversion | `to_similitude`, `try_to_similitude`, `nearest_similitude`, `get_similarity_factor` |
-| decompositions | `singular_value_decomposition`, `polar_decomposition`, `pseudoinverse`, `low_rank_approximation`, `condition_number`, `largest_gain` |
-| flows | `log`, `fractional_power`, `interpolate`; `OuterDerivation` with `exp`, `rate_of`, `commutator`, `generates_isometries` |
+| decompositions | `singular_value_decomposition`, `polar_decomposition`, `pseudoinverse`, `low_rank_approximation`, `condition_number`, `largest_gain`, `smallest_gain`, `distance_to_isometry`, `volume_preserving_part` |
+| equations | `f \ y` or `solve`, `solve_least_squares` |
+| several maps | `mean_map`, `conjugate_by`, `get_order`, `is_finite_order`, `boost_and_rotation`, `random_outermorphism` |
+| flows | `log`, `fractional_power`, `interpolate`; `OuterDerivation` with `exp`, `magnus_exp` (for a derivation that depends on the time), `rate_of`, `commutator`, `generates_isometries` |
 | PGA (`NuGA.Geometry`) | `affine_map`, `homography`, `pinhole_camera`, `motor_map`, `map_points`, `map_flat`, `pull_back_flat`, `center`, `linear_part`, `camera_parameters` |
-| fits (`NuGA.Estimation`) | `fit_outermorphism`, `fit_projective_map`, `point_covariance` |
+| fits (`NuGA.Estimation`) | `fit_outermorphism`, `fit_projective_map`, `point_covariance`, `subspace_covariance` |
 
 - `to_similitude` also works for a map between two spaces if they have the same metric matrix. Otherwise it throws an error, and `try_to_similitude` returns `nothing`.
 - In a space with an indefinite metric, some maps have no singular value decomposition or no polar decomposition. In PGA, whose metric is degenerate, use `linear_part`.
@@ -780,3 +786,75 @@ tr(log(stretch)), log(det(stretch))                            # → (0.07696, 0
 - `NuGA.Algebra` has another type `Outermorphism`, for multivectors of one algebra. Write the name of the module before it if you use both.
 
 [`examples/11_outermorphisms.jl`](../examples/11_outermorphisms.jl) has more examples, with a camera that is found from measured points.
+
+## 22. Bilinear forms
+
+`NuGA.Forms` has the type `BilinearForm`, a number `b(x, y) = xᵀ B y` that is linear in two vectors, such as an inertia, a stiffness, a weight or a power. Its values do not
+depend on the metric, so it works in every space, including the one of PGA. The metric matters only for the conversions and the principal axes.
+
+```julia
+using NuGA.Forms
+floors = EuclideanQuadraticSpace(3)                            # the displacements of a building with three floors
+mass = BilinearForm(floors, [20 0 0; 0 20 0; 0 0 15])          # tonnes
+stiffness = BilinearForm(floors, [40 -20 0; -20 35 -15; 0 -15 15])    # MN/m
+stiffness([1, 0, 0], [0, 1, 0])                                # → -20
+is_positive_definite(stiffness)                                # → true
+modes = principal_axes(stiffness, mass)                        # K v = λ M v
+sqrt.(1000 * modes.values) / 2π                                # → [2.3746, 6.0992, 8.8023]
+measured = BilinearForm(floors, [1 0.9 0.2; 0.9 1 0.9; 0.2 0.9 1])
+signature(measured)                                            # → (2, 1, 0)
+signature(nearest_positive(measured, 0.01))                    # → (3, 0, 0)
+```
+
+| Topic | Names |
+|:--|:--|
+| constructors | `BilinearForm(space, matrix)`, `BilinearForm(space)` for the metric, `BilinearForm(f)` for an operator, `from_bivector(BilinearForm, b)` |
+| values | `b(x, y)`, `evaluate_quadratic`, `evaluate_many`, `evaluate_blades`, `compound_matrix` |
+| sums and parts | `+`, `-`, `*`, `/`, `transpose`, `symmetric_part`, `skew_part`, `is_symmetric`, `is_skew` |
+| rank and signature | `rank`, `is_degenerate`, `radical`, `orthogonal_complement`, `signature`, `is_positive_definite`, `is_positive_semidefinite`, `is_indefinite` |
+| conversions | `pull_back(f, b)`, `to_operator`, `to_bivector`, `to_quadratic_space` |
+| principal axes | `principal_axes(b)`, `principal_axes(b, m)`, `axes_subspace`, `form_with_values`, `nearest_positive` |
+
+## 23. Integrals and differential forms
+
+An integration domain is an oriented curve, surface or solid in the vectors of a geometric algebra, or a mesh of flat pieces. It is part of `NuGA.Calculus`. A
+differential form of `NuGA.Forms` is an alternating form at every point, which such a domain can integrate.
+
+```julia
+u1, u2, u3 = Algebra.vectors(ga, [1 0 0; 0 1 0; 0 0 1])
+sphere = parametrized_domain((t, p) -> sin(t) * (cos(p) * u1 + sin(p) * u2) + cos(t) * u3, [(0, π), (0, 2π)]; periodic = [false, true])
+measure(sphere) / 4π                                           # → 1
+moments(cone(sphere, 0 * u1); signed = true).mass              # → 4.18879    # the volume of the ball
+peak = integrate_adaptive(x -> exp(-1000 * x[1]^2), curve_domain(t -> t * u1, -1, 2))
+peak.value, peak.converged                                     # → (0.05605, true)
+
+area = AlternatingForm(ga, 2, [(1, 2) => 1.0])
+area([1, 0, 0], [1, 2, 5])                                     # → 2
+force = DifferentialForm(ga, 1, [1 => x -> x[2], 2 => x -> x[1], 3 => -9.81])
+path = curve_domain(t -> cos(t) * u1 + sin(t) * u2 + 0.1 * t * u3, 0, π / 4)
+integrate(force, path)                                         # → -0.27048    # the work of the force
+is_closed(force, [u1, u2 + u3])                                # → true
+spin = DifferentialForm(ga, 1, [1 => x -> -x[2] / 2, 2 => x -> x[1] / 2])
+half_sphere = parametrized_domain((t, p) -> sin(t) * (cos(p) * u1 + sin(p) * u2) + cos(t) * u3, [(0, π / 2), (0, 2π)]; periodic = [false, true])
+integrate(spin, boundary(half_sphere)) / π                     # → 1
+integrate(exterior_derivative(spin), half_sphere) / π          # → 1
+```
+
+| Topic | Names |
+|:--|:--|
+| domains | `parametrized_domain`, `curve_domain`, `simplex_domain`, `polyline_domain`, `box_domain`, `mesh_domain`; `+`, `-`, `boundary`, `cone` |
+| integrals | `integrate`, `integrate_directed`, `integrate_adaptive`, `integrate_directed_adaptive` |
+| sizes and moments | `measure`, `directed_measure`, `moments`, `second_moment_about`, `inertia_form` |
+| rules | `gauss_legendre_rule`, `periodic_rule`, `simplex_rule`, `product_rule` |
+| alternating forms | `AlternatingForm`, `linear_form`, `coordinate_form`, `volume_form`, `form_from_multivector`; `ω(v, w)`, `∧`, `interior_product`, `pull_back`, `inner_product`, `hodge_dual`, `to_multivector` |
+| differential forms | `DifferentialForm`, `form_of_field`, `flux_form`; `ω(x)`, `∧`, `exterior_derivative`, `codifferential`, `laplacian`, `hodge_dual`, `pull_back`, `to_field` |
+| closed forms | `is_closed`, `potential` |
+
+- `order` is the number of Gauss nodes for each coordinate, by default 8. A periodic coordinate gets four times as many nodes, at equal distances. A fixed order has no
+  error estimate, so use the adaptive functions for peaks and corners.
+- The points of a mesh are columns, and the order of the corners gives the orientation.
+- The forms also work in a degenerate metric. Only `volume_form`, `form_from_multivector`, `to_multivector`, `inner_product`, `hodge_dual`, `codifferential`,
+  `laplacian` and the conversions from and to fields use the metric.
+- The operators of `NuGA.Calculus` can be nested, as in `curl(y -> curl(f, y), x)`.
+
+[`examples/13_integrals_and_forms.jl`](../examples/13_integrals_and_forms.jl) has more examples: an induced voltage, a swept area and the inertia of a body.

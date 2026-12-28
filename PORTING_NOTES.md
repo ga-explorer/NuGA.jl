@@ -1,6 +1,6 @@
 # Porting notes
 
-How NuGA.jl relates to NuGApy 0.13.0 (Python) and to the synchronised NuGA.NET (C#). NuGA.jl was written from NuGApy, and from the C# code where the two
+How NuGA.jl relates to NuGApy 0.15.0 (Python) and to the synchronised NuGA.NET (C#). NuGA.jl was written from NuGApy, and from the C# code where the two
 differ in scope. It is not a line-by-line translation: the classes and mixins became types and multiple dispatch.
 
 - [Conventions](#conventions)
@@ -119,6 +119,30 @@ Names are the same as in NuGApy, in snake case, with these exceptions. Many func
 | `ProjectiveMapFit(space, output, loss=…).fit(points, pixels)` | `fit_projective_map(space, output; points = points => pixels, loss = …)` |
 | `camera.map_points(x)` | `camera(x)` or `map_points(camera, x)` |
 | `ClarkeTransform.get_plane_outermorphism` | `plane_outermorphism` |
+| `f.solve(y)`, `f.solve_many(y)` | `f \ y`, or `solve(f, y)`, for a vector or a matrix |
+| `Outermorphism.mean(maps, w)`, `.random_with_singular_values(rng, space, s)` | `mean_map(maps; weights = w)`, `random_outermorphism(rng, space, s)` |
+| `OuterDerivation.magnus_exp`, `.magnus_exp_of_samples` | `magnus_exp(derivation, start, stop, steps)`, `magnus_exp(times, derivations)` |
+
+**Bilinear forms**
+
+| NuGApy | NuGA.jl |
+|:--|:--|
+| `BilinearForm.from_matrix(space, b)`, `.from_metric(space)`, `.from_operator(f)` | `BilinearForm(space, b)`, `BilinearForm(space)`, `BilinearForm(f)` |
+| `b.quadratic(x)`, `b.pull_back(f)` | `evaluate_quadratic(b, x)`, `pull_back(f, b)` |
+| `axes.subspace([0, 1])`, `axes.to_form(values)` | `axes_subspace(axes, 1:2)`, `form_with_values(axes, values)` |
+
+**Integrals and forms**
+
+| NuGApy | NuGA.jl |
+|:--|:--|
+| `IntegrationDomain.from_parametrization(f, bounds, periodic=…)` | `parametrized_domain(f, bounds; periodic = …)` |
+| `.curve`, `.simplex`, `.polyline`, `.box`, `.mesh(ga, points, …)` | `curve_domain`, `simplex_domain`, `polyline_domain`, `box_domain`, `mesh_domain(ga, points, …)` with the points in columns and numbers from 1 |
+| `domain.moments(density)`, `moments.inertia(space)` | `moments(domain, density)`, `inertia_form(space, moments)` |
+| `QuadratureRule.gauss_legendre(n)`, `.periodic`, `.simplex` | `gauss_legendre_rule(n)`, `periodic_rule`, `simplex_rule` |
+| `AlternatingForm.linear`, `.coordinate(ga, 0, 1)`, `.volume`, `.from_multivector` | `linear_form`, `coordinate_form(ga, 1, 2)`, `volume_form`, `form_from_multivector` |
+| `form.interior(v)`, `form.pullback(f)` | `interior_product(form, v)`, `pull_back(form, f)` |
+| `DifferentialForm.from_components(ga, 1, {0: f, 1: g})` | `DifferentialForm(ga, 1, [1 => f, 2 => g])` |
+| `DifferentialForm.from_field`, `.flux`, `form.components(x)` | `form_of_field`, `flux_form`, `components_at(form, x)` |
 
 ## Differences in behaviour
 

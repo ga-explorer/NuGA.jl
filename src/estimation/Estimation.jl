@@ -14,13 +14,13 @@ using LinearAlgebra
 using ..NuGA
 using ..NuGA: Space, eye, thin_qr
 using ..NuGA.Calculus
-using ..NuGA.Calculus: ScalarJet, SimilitudeTangent, SubspaceTangent, VectorTangent, direction_count, scalar_from_rates, value
+using ..NuGA.Calculus: ScalarJet, SimilitudeTangent, SubspaceTangent, VectorTangent, direction_count, from_frame, scalar_from_rates, value
 using ..NuGA.Geometry
 using ..NuGA.Geometry: GeometricModel, VelocityField, combined, decode_motion, group_fields, from_null_matrix, null_matrix, similarity_matrix, with_velocity_field
 using ..NuGA.Outermorphisms
 using ..NuGA.Outermorphisms: map_matrix
 using ..NuGA.Filtering
-using ..NuGA.Filtering: adjoint_matrix, difference, move_derivative, read_numbers
+using ..NuGA.Filtering: adjoint_matrix, difference, move_derivative, propagate, read_numbers, read_rates, with_rates
 
 include("least_squares.jl")
 include("fitted_objects.jl")

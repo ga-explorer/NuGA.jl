@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.15.0
+
+This version has the capabilities of NuGApy 0.15.0 and NuGA.NET 0.15.0.
+
+- **Integrals** in `NuGA.Calculus`: an `IntegrationDomain` is an oriented curve, surface or solid, or a mesh (`curve_domain`, `parametrized_domain`, `simplex_domain`,
+  `polyline_domain`, `box_domain`, `mesh_domain`), with `boundary` and `cone`. `integrate`, `integrate_directed`, `measure`, `directed_measure` and `moments` use a
+  fixed order, and `integrate_adaptive` and `integrate_directed_adaptive` give an error estimate.
+- **`NuGA.Forms`**: `AlternatingForm` with `linear_form`, `coordinate_form`, `volume_form`, `∧`, `interior_product`, `pull_back` and `hodge_dual`, and
+  `DifferentialForm` with `exterior_derivative`, `codifferential`, `laplacian`, `pull_back`, `integrate`, `is_closed` and `potential`. `inertia_form` gives the inertia
+  of a body as a `BilinearForm`.
+- **Nested derivatives**: a function for `differential`, `curl` and the other operators can use these operators itself.
+- A new tutorial script, `examples/13_integrals_and_forms.jl`, and new chapters of both guides.
+
+## 0.14.0
+
+This version has the capabilities of NuGApy 0.14.0 and NuGA.NET 0.14.0.
+
+- **`NuGA.Forms`**: `BilinearForm` holds an inertia, a stiffness, a weight or another number that is linear in two vectors, in every space. It has rank, signature, radical,
+  values for blades, pull-back, conversions to operators, bivectors and spaces, `principal_axes` (also for `K v = λ M v`) and `nearest_positive`.
+- **Equations**: `f \ y` (or `solve`) and `solve_least_squares` are more accurate than an inverse map.
+- **Flows that depend on the time**: `magnus_exp`, and `coning_correction = true` for the inertial filter.
+- **Uncertainty**: `subspace_covariance` gives the image of a blade under a fitted map or camera with its covariance.
+- **Also new**: `mean_map`, `distance_to_isometry`, `smallest_gain`, `condition_number` for a grade, `volume_preserving_part`, `boost_and_rotation`, `get_order`,
+  `is_finite_order`, `conjugate_by` and `random_outermorphism`.
+- A new tutorial script, `examples/12_bilinear_forms.jl`, and new chapters of both guides.
+
 ## 0.13.0
 
 This version has the capabilities of NuGApy 0.13.0 and NuGA.NET 0.13.0. It also has the additions of their version 0.12.0, which was not released for Julia.

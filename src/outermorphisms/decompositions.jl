@@ -53,15 +53,22 @@ The largest factor by which the map stretches a vector. Both metrics must be pos
 """
 LinearAlgebra.norm(f::Outermorphism) = singular_value_decomposition(f).singular_values[1]
 """
-    condition_number(f)
+    condition_number(f, k = 1)
 
-The largest stretch divided by the smallest one. It is infinite if a direction maps to 0. Also called `cond(f)`.
+The largest factor for the volume of a k-blade divided by the smallest one. It is infinite if a k-blade maps to 0.
+
+For `k = 1` these are the lengths of vectors, and `cond(f)` is the same number. For the grade of the whole space there is only one factor, so the number is 1.
 """
-condition_number(f::Outermorphism) = condition_number(singular_value_decomposition(f))
-function condition_number(d::OutermorphismSvd)
+condition_number(f::Outermorphism, k::Integer = 1) = condition_number(singular_value_decomposition(f), k)
+function condition_number(d::OutermorphismSvd, k::Integer = 1)
+    check_grade(d, k)
     s = d.singular_values
-    return length(s) == size(d.input_vectors, 1) && s[end] > 0 ? s[1] / s[end] : Inf
+    k > 0 && (length(s) < size(d.input_vectors, 1) || s[end] == 0) && return Inf
+    # The common stretches cancel.
+    return prod(s[i] / s[end+1-i] for i in 1:min(k, length(s) - k); init = 1.0)
 end
+check_grade(d::OutermorphismSvd, k) =
+    0 <= k <= size(d.input_vectors, 1) || throw(ArgumentError("The grade must be between 0 and the dimension of the input space."))
 LinearAlgebra.cond(f::Outermorphism) = condition_number(f)
 
 """
@@ -70,8 +77,30 @@ LinearAlgebra.cond(f::Outermorphism) = condition_number(f)
 The largest factor for the volume of a k-blade: a length for `k = 1`, an area for 2, and so on.
 """
 function largest_gain(d::OutermorphismSvd, k::Integer = 1)
-    0 <= k <= size(d.input_vectors, 1) || throw(ArgumentError("The grade must be between 0 and the dimension of the input space."))
+    check_grade(d, k)
     return k <= length(d.singular_values) ? prod(d.singular_values[1:k]; init = 1.0) : 0.0
+end
+"""
+    smallest_gain(d::OutermorphismSvd, k = 1)
+
+The smallest factor for the volume of a k-blade. It is 0 if a k-blade maps to 0.
+"""
+function smallest_gain(d::OutermorphismSvd, k::Integer = 1)
+    check_grade(d, k)
+    s = d.singular_values
+    return k > 0 && length(s) < size(d.input_vectors, 1) ? 0.0 : prod(s[end-k+1:end]; init = 1.0)
+end
+
+"""
+    distance_to_isometry(f)
+
+`sqrt(Σ log² sᵢ)` for the stretches sᵢ: the size of the logarithm of the stretch (the Hencky strain).
+
+It is 0 for an isometry, and f and its inverse have the same distance. It is infinite if a vector maps to 0. Both metrics must be positive definite.
+"""
+function distance_to_isometry(f::Outermorphism)
+    d = singular_value_decomposition(f)
+    return rank(d) < size(f, 2) ? Inf : norm(log.(d.singular_values))
 end
 check_count(d, k) = 0 < k <= length(d.singular_values) ||
     throw(ArgumentError("The number of dimensions must be between 1 and $(length(d.singular_values))."))

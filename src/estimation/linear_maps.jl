@@ -40,6 +40,35 @@ function point_covariance(r::MapFitResult, x)
     return j * r.covariance * j'
 end
 
+"""
+    subspace_covariance(result::MapFitResult, subspace, covariance = nothing)
+
+The image of a subspace and its covariance as a [`Gaussian`](@ref), because of the uncertainty of the map and of the subspace.
+
+The result has the coordinates of [`SubspaceStates`](@ref) in the output space, whose metric must be positive definite. `covariance` is the one of the subspace
+in the same kind of coordinates in the input space. Without it the subspace is exact. The two errors are independent.
+
+For a homography or a camera, the subspaces belong to Euclidean spaces of homogeneous coordinates: a point x is the vector `[x; 1]`, and a line is the span of
+two of them.
+"""
+function subspace_covariance(r::MapFitResult, blade::Subspace, p = nothing)
+    all(isfinite, r.covariance) ||
+        throw(ArgumentError("The covariance of the map is not known. Give the standard deviation of the measurements."))
+    a, q = map_matrix(r.map), basis_matrix(blade)
+    m, n = size(a)
+    f = r.map isa PGaProjectiveMap ? Outermorphism(EuclideanQuadraticSpace(n), EuclideanQuadraticSpace(m), a) : r.map
+    states, image = SubspaceStates(f.output_space, grade(blade)), map_subspace(f, blade)
+    rates(da) = read_rates(states, from_frame(image, weight(blade), a * q, da, zeros(length(da))))[2]
+    unit(i) = (e = zeros(m, size(q, 2)); (row, column) = divrem(i - 1, n) .+ 1; e[row, :] = q[column, :]; e)
+    result = propagate(covariance(r.covariance, m * n), rates([unit(i) for i in 1:m*n]))
+    if p !== nothing
+        source = SubspaceStates(f.input_space, grade(blade))
+        changes = with_rates(source, blade, eye(dimension(source)))
+        result = result + propagate(covariance(p, dimension(source)), rates([a * d for d in changes.basis_rates]))
+    end
+    return Gaussian(states, image, result)
+end
+
 # ------------------------------------------------------------------------------------------------ the residuals
 
 # A matrix of numbers "row by row", and back

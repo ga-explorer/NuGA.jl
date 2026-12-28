@@ -35,6 +35,8 @@ The geometric algebra object: a metric plus factories for its elements.
 
 The number of basis vectors, or `nothing` if it is unbounded.
 
+The dimension of a domain: 0 for points, 1 for curves, 2 for surfaces and 3 for solids.
+
 The dimension of the surface.
 
     dimension(class::OperatorClass)
@@ -343,13 +345,17 @@ The rotation matrix of a versor of `ExtendedPoseStates`, and a matrix with the v
 
 ### inertial_step
 
-    inertial_step(states, x, angular_velocity, acceleration, time, gravity)
+    inertial_step(states, x, angular_velocity, acceleration, time, gravity, slopes = nothing)
 
 The state after a time with a constant angular velocity and a constant measured acceleration, both in the body.
 
 An acceleration sensor at rest measures the opposite of gravity. The result is exact. Returns the state, the derivative F by a change of x, and the
 derivative G by the six numbers of the sensor. F does not depend on x for an error on the body side, and neither does the law `δ' = F δ` depend on the size
 of δ.
+
+`slopes` is the pair of the changes per second of the angular velocity and of the acceleration, for values that change linearly around their given means. The
+first commutator of the Magnus expansion then corrects the result, and the error is of fifth order in the time. This is the coning and sculling correction of
+inertial navigation. G keeps the slopes fixed, as for a bias.
 
 ### inertial_prediction
 
@@ -427,6 +433,9 @@ The state is an extended pose (velocity, position, landmarks) and the six biases
 `ExtendedPoseStates`: the rotation, the velocity and the position, each with components along the axes of the body. The first three biases belong to
 the angular velocity. A zero covariance of the biases means that they are known. The error on the body side follows a linear law exactly if the biases are
 known. With unknown biases the law holds to first order. The options are those of `KalmanFilter`.
+
+With the option `coning_correction = true`, a step takes into account that the angular velocity and the acceleration change during the step. Their slopes come
+from the difference to the step before, so this needs steps that follow each other without a gap.
 
 The functions are `predict_inertial!`, `update!`, `smooth`, `add_landmark!`, `add_known_landmark!`,
 `remove_landmark!`, `pose_parts` and `state_vector`. `ExtendedPoseMeasurements``(filter)` makes the measurements.

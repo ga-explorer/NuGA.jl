@@ -39,18 +39,40 @@ value(x::Real) = x
 Derivative number k: the k-th derivative of a Taylor jet, or the derivative along direction k.
 """
 derivative(x::ScalarJet, k::Integer = 1) = x.coefficients[k+1] * x.truncation.factors[k+1]
+"""
+    inner_derivative(jet, k = 1)
+
+Derivative k of the inner series of a [`product_truncation`](@ref), as a series in the outer variables.
+"""
+function inner_derivative(x::ScalarJet, k::Integer = 1)
+    t = x.truncation
+    return ScalarJet(t.outer, x.coefficients[k+1:length(t.inner):end] * t.inner.factors[k+1])
+end
 
 Base.broadcastable(x::ScalarJet) = Ref(x)
 Base.show(io::IO, x::ScalarJet) = print(io, "ScalarJet(", join((@sprintf("%g", c) for c in x.coefficients), ", "), ")")
-same_truncation(x, y) = x.truncation == y.truncation || throw(ArgumentError("The jets have different truncations."))
+# The same jet in a product that begins with its truncation. It does not depend on the other variables.
+function embed(x, t::Truncation)
+    x.truncation == t && return x
+    c = fill(zero(x.coefficients[1]), length(t))
+    c[1:stride_in(x.truncation, t):end] = x.coefficients
+    return new_jet(x, t, c)
+end
+# Both jets with the same truncation
+function align(x, y)
+    x.truncation == y.truncation && return x, y
+    t = common_truncation(x.truncation, y.truncation)
+    return embed(x, t), embed(y, t)
+end
+new_jet(::ScalarJet, t::Truncation, c) = ScalarJet(t, c)
 new_jet(x::ScalarJet, c) = ScalarJet(x.truncation, c)
 with_value(x::ScalarJet, v::Real) = new_jet(x, [Float64(v); @view x.coefficients[2:end]])
 lift(x::ScalarJet, v::Real) = constant_jet(x.truncation, v)
 
 Base.:+(x::ScalarJet) = x
 Base.:-(x::ScalarJet) = new_jet(x, -x.coefficients)
-Base.:+(x::ScalarJet, y::ScalarJet) = (same_truncation(x, y); new_jet(x, x.coefficients + y.coefficients))
-Base.:-(x::ScalarJet, y::ScalarJet) = (same_truncation(x, y); new_jet(x, x.coefficients - y.coefficients))
+Base.:+(x::ScalarJet, y::ScalarJet) = ((x, y) = align(x, y); new_jet(x, x.coefficients + y.coefficients))
+Base.:-(x::ScalarJet, y::ScalarJet) = ((x, y) = align(x, y); new_jet(x, x.coefficients - y.coefficients))
 Base.:+(x::ScalarJet, y::Real) = with_value(x, value(x) + y)
 Base.:+(x::Real, y::ScalarJet) = y + x
 Base.:-(x::ScalarJet, y::Real) = x + (-y)
@@ -61,12 +83,12 @@ Base.:/(x::ScalarJet, y::Real) = new_jet(x, x.coefficients / Float64(y))
 Base.:/(x::Real, y::ScalarJet) = lift(y, x) / y
 Base.inv(x::ScalarJet) = 1.0 / x
 function Base.:*(x::ScalarJet, y::ScalarJet)
-    same_truncation(x, y)
+    x, y = align(x, y)
     a, b = x.coefficients, y.coefficients
     return new_jet(x, [sum(a[i] * b[j] for (i, j) in pairs) for pairs in x.truncation.pairs])
 end
 function Base.:/(x::ScalarJet, y::ScalarJet)
-    same_truncation(x, y)
+    x, y = align(x, y)
     a, b = x.coefficients, y.coefficients
     q = zeros(length(a))
     for (k, pairs) in enumerate(x.truncation.pairs)

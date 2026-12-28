@@ -9,11 +9,12 @@ const PARTS = [
     (NuGA, "core", "Core: spaces, blades, bivectors, similitudes"),
     (NuGA.Geometry, "geometry", "NuGA.Geometry: projective, conformal and affine geometry"),
     (NuGA.Outermorphisms, "outermorphisms", "NuGA.Outermorphisms: linear maps between spaces"),
+    (NuGA.Forms, "forms", "NuGA.Forms: bilinear, alternating and differential forms"),
     (NuGA.Algebra, "algebra", "NuGA.Algebra: multivectors"),
     (NuGA.LinAlg, "linalg", "NuGA.LinAlg: quaternions, dual quaternions, linear maps"),
     (NuGA.Symmetry, "symmetry", "NuGA.Symmetry: operators that commute with a symmetry group"),
     (NuGA.Signals, "signals", "NuGA.Signals: polar form of vector-valued signals"),
-    (NuGA.Calculus, "calculus", "NuGA.Calculus: derivatives and curved surfaces"),
+    (NuGA.Calculus, "calculus", "NuGA.Calculus: derivatives, curved surfaces and integrals"),
     (NuGA.Estimation, "estimation", "NuGA.Estimation: fits"),
     (NuGA.Filtering, "filtering", "NuGA.Filtering: Kalman filters"),
     (NuGA.Validations, "validations", "NuGA.Validations: accuracy checks"),
@@ -23,7 +24,7 @@ const SOURCE = joinpath(pkgdir(NuGA), "src")
 "The docstrings of a name, with the module, the file and the line where each is defined."
 function docstrings(m::Module, name::Symbol)
     found = []
-    for owner in (NuGA, NuGA.Kernels, NuGA.Geometry, NuGA.Outermorphisms, NuGA.Algebra, NuGA.LinAlg, NuGA.Symmetry, NuGA.Signals, NuGA.Calculus, NuGA.Estimation, NuGA.Filtering, NuGA.Validations)
+    for owner in (NuGA, NuGA.Kernels, NuGA.Geometry, NuGA.Outermorphisms, NuGA.Forms, NuGA.Algebra, NuGA.LinAlg, NuGA.Symmetry, NuGA.Signals, NuGA.Calculus, NuGA.Estimation, NuGA.Filtering, NuGA.Validations)
         for (binding, multidoc) in Docs.meta(owner)
             binding isa Docs.Binding || continue
             # A name can be an alias, so compare the objects too.

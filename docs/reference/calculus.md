@@ -1,10 +1,12 @@
-# NuGA.Calculus: derivatives and curved surfaces
+# NuGA.Calculus: derivatives, curved surfaces and integrals
 
 Written by `docs/make_reference.jl` from the docstrings.
 
+- [`src/calculus/integration.jl`](#srccalculusintegrationjl)
 - [`src/calculus/manifolds.jl`](#srccalculusmanifoldsjl)
 - [`src/calculus/multivector_jet.jl`](#srccalculusmultivector_jetjl)
 - [`src/calculus/operators.jl`](#srccalculusoperatorsjl)
+- [`src/calculus/quadrature.jl`](#srccalculusquadraturejl)
 - [`src/calculus/scalar_jet.jl`](#srccalculusscalar_jetjl)
 - [`src/calculus/spaces/geodesics.jl`](#srccalculusspacesgeodesicsjl)
 - [`src/calculus/spaces/operators.jl`](#srccalculusspacesoperatorsjl)
@@ -12,6 +14,154 @@ Written by `docs/make_reference.jl` from the docstrings.
 - [`src/calculus/spaces/sensitivity.jl`](#srccalculusspacessensitivityjl)
 - [`src/calculus/spaces/tangents.jl`](#srccalculusspacestangentsjl)
 - [`src/calculus/truncation.jl`](#srccalculustruncationjl)
+
+## src/calculus/integration.jl
+
+Oriented curves, surfaces and solids as domains of integration.
+
+### IntegralEstimate
+
+    IntegralEstimate
+
+An integral with an estimate of its error. The fields are `value`, `error`, `evaluations`, the number of points at which the function was evaluated,
+and `converged`, whether the error is within the tolerance. The error compares every piece with its parts, so it is usually much larger than the real
+error.
+
+### IntegrationDomain
+
+    IntegrationDomain
+
+A sum of oriented pieces of the same dimension: points, curves, surfaces or solids in the vectors of an algebra.
+
+Create one with `parametrized_domain`, `curve_domain`, `simplex_domain`, `polyline_domain`, `box_domain` or
+`mesh_domain`. The domains can be added, subtracted and reversed with `+` and `-`. A minus sign reverses the orientation. The order of the
+parameters of a piece gives its orientation, and `boundary` has the orientation of Stokes' theorem.
+
+In the functions for domains, `order` is the number of Gauss nodes for every coordinate, or a vector with a number for each of them. A periodic
+coordinate gets four times as many nodes at equal distances.
+
+### parametrized_domain
+
+    parametrized_domain(f, bounds; periodic = false, simplex = false)
+
+The points `f(u₁, …, uₘ)` for coordinates between the given bounds, such as `[(0, 1), (0, 2π)]`. f returns a vector of a geometric algebra.
+
+`periodic` says which coordinates close on themselves, as an angle does. They have no boundary. `simplex = true` keeps only the points with
+`Σ (uᵢ - aᵢ)/(bᵢ - aᵢ) ≤ 1`.
+
+### curve_domain
+
+    curve_domain(f, start, stop; periodic = false)
+
+The curve `f(t)` from start to stop.
+
+### mesh_domain
+
+    mesh_domain(ga, points, simplices)
+
+A mesh of segments, triangles or tetrahedra. Each column of `points` has the coordinates of one point, and `simplices` is a list with the numbers of
+the corners of each element, counted from 1. The order of the corners gives the orientation.
+
+### simplex_domain
+
+    simplex_domain(points)
+
+The point, segment, triangle, tetrahedron … with the given corners, in this order.
+
+### polyline_domain
+
+    polyline_domain(points; closed = false)
+
+The segments from each point to the next one.
+
+### box_domain
+
+    box_domain(corner, edges)
+
+The parallelepiped with the given corner and edges, such as a rectangle or a brick.
+
+### boundary
+
+    boundary(domain)
+
+The oriented boundary, or `nothing` if the domain has none. Elements of a mesh lose the faces that they share.
+
+### cone
+
+    cone(domain, apex)
+
+All segments from a point to a domain. The cone of a closed surface with outward orientation is the solid inside: parts that the segments cover twice
+have opposite signs, so the apex can be anywhere. For a domain D of dimension m > 0 the boundary of the cone is D minus the cone of the boundary of D.
+
+### integrate
+
+    integrate(f, domain; order = 8)
+
+`∫ f(x) |dX|`, the integral of a field with the length, area or volume. f returns a number, a multivector or an array.
+
+The size of a piece is always positive, so the orientation does not matter. For the boundary points of a curve, use `integrate_directed`.
+
+### integrate_directed
+
+    integrate_directed(f, domain; order = 8)
+
+`∫ f(x, dX)` of a function that is linear in the directed measure dX, a blade of the tangent space.
+
+Examples are `(x, dx) -> sp(F(x), dx)` for the work of a force and `(x, dS) -> dS * F(x)`. The fundamental theorem says that the integral of
+`f(x, dS)` over the boundary is the integral of `Σᵢ ∂ᵢ f(x, eⁱ ⌋ dX)` over the domain, where the derivative ∂ᵢ does not act on dX. For points,
+dX is the sign of the point.
+
+### integrate_adaptive
+
+    integrate_adaptive(f, domain; relative_tolerance = 1e-10, absolute_tolerance = 1e-14, order = 8, max_evaluations = 200_000)
+
+As `integrate`, with pieces that are cut until the estimated error is within the tolerance. Use it for functions that change fast in a small
+region or that are not smooth. The result is an `IntegralEstimate`.
+
+### integrate_directed_adaptive
+
+    integrate_directed_adaptive(f, domain; …)
+
+As `integrate_directed`, with the options of `integrate_adaptive`.
+
+### measure
+
+    measure(domain; order = 8)
+
+The length, area or volume. For points it is their number.
+
+### directed_measure
+
+    directed_measure(domain; order = 8)
+
+`∫ dX`. For a plane area it is the area times the unit bivector of the plane, and for a closed surface it is zero.
+
+### Moments
+
+    Moments
+
+The mass, the centroid and the second moments of a domain, see `moments`:
+
+- `mass`: `∫ ρ |dX|`, the length, area or volume if the density is 1;
+- `centroid`: the centre of mass;
+- `second_moment`: the matrix `∫ ρ (x - c)(x - c)ᵀ |dX|` for the centroid c.
+
+`second_moment_about``(m, p)` is the matrix for another point.
+
+### moments
+
+    moments(domain, density = nothing; signed = false, order = 8)
+
+The mass, the centroid and the second moments as `Moments`. The density is a function of the position, by default 1.
+
+`signed = true` counts the volume of the pieces with the opposite orientation as negative, as the cone of a closed surface needs it. The domain must
+then have the dimension of the space.
+
+### second_moment_about
+
+    second_moment_about(m::Moments, p)
+
+The matrix `∫ ρ (x - p)(x - p)ᵀ |dX|` for any point p.
 
 ## src/calculus/manifolds.jl
 
@@ -221,7 +371,7 @@ Any product of jets that is linear in both factors, by the product rule.
     outermorphism_of(images, X)
 
 The outermorphism that maps the basis vector i to `images[i]`, applied to X. The images, X or both may be jets, so this differentiates with
-respect to the linear map as well.
+respect to the linear map as well. The images may belong to another algebra than X.
 
 ## src/calculus/operators.jl
 
@@ -232,8 +382,8 @@ Derivatives of functions of multivectors.
     differential(F, X, A)
 
 `A ∗ ∂F(X)`, the derivative of F at X in the direction A. The function must work on `MultivectorJet`s, which any function written
-with the functions and operators of multivectors does. For a function of several multivectors, X and A are tuples or vectors of the same
-length.
+with the functions and operators of multivectors does. This includes the operators of this module: the point can carry derivatives, so
+`curl(y -> curl(f, y), x)` is an exact second derivative. For a function of several multivectors, X and A are tuples or vectors of the same length.
 
     differential(f, x, tangent)
 
@@ -382,6 +532,45 @@ The matrix of the derivative of a function of a vector, bivector, blade or simil
 For an object x of a quadratic space: the matrix of the differential. Column j has the `rate_coordinates` of the derivative along the rate whose
 coordinate j is 1 and whose other coordinates are 0.
 
+## src/calculus/quadrature.jl
+
+Quadrature rules for intervals, boxes, periodic coordinates and simplices.
+
+### QuadratureRule
+
+    QuadratureRule(nodes, weights)
+
+Points and weights of an integral over a box `[0, 1]^m` or over the simplex `uᵢ ≥ 0, Σ uᵢ ≤ 1`. Each column of `nodes` is one point. All weights are
+positive.
+
+Create one with `gauss_legendre_rule`, `periodic_rule`, `simplex_rule` or `product_rule`.
+
+### gauss_legendre_rule
+
+    gauss_legendre_rule(count)
+
+The rule of Gauss and Legendre on [0, 1]. It is exact for polynomials up to the degree `2count - 1`.
+
+### periodic_rule
+
+    periodic_rule(count)
+
+Equal weights at equal distances, for a function whose period is the interval. It is exact for trigonometric polynomials up to the degree
+`count - 1`, and it converges faster than any power for a smooth function.
+
+### product_rule
+
+    product_rule(rules)
+
+The rule on the product of the domains. The first coordinate changes slowest.
+
+### simplex_rule
+
+    simplex_rule(dimension, count)
+
+A rule on the simplex with `count^dimension` nodes, exact for polynomials up to the total degree `2count - dimension`. It is the Gauss rule of a box
+that is mapped to the simplex, so the nodes are not symmetric in the corners.
+
 ## src/calculus/scalar_jet.jl
 
 Real numbers that carry their derivatives.
@@ -413,6 +602,12 @@ A number with its first derivatives along several directions.
 ### value
 
 The value of a jet, without the derivatives.
+
+### inner_derivative
+
+    inner_derivative(jet, k = 1)
+
+Derivative k of the inner series of a `product_truncation`, as a series in the outer variables.
 
 ## src/calculus/spaces/geodesics.jl
 
@@ -631,7 +826,9 @@ coefficients that exist and says which pairs of them contribute to each coeffici
 
 - `taylor_truncation``(m)`: one direction, all orders up to m;
 - `direction_truncation``(p)`: first derivatives along p directions, which share the computation of the value;
-- `multilinear_truncation``(r)`: the mixed derivative along r different directions, such as the second differential.
+- `multilinear_truncation``(r)`: the mixed derivative along r different directions, such as the second differential;
+- `product_truncation``(outer, inner)`: a series whose coefficients are series. A derivative of a function that contains a derivative
+  needs it.
 
 ### taylor_truncation
 
@@ -644,3 +841,10 @@ Coefficients of 1, t_1, …, t_count, where every product t_i t_j is zero.
 ### multilinear_truncation
 
 Coefficients of every product of different t_1, …, t_count, where t_i² = 0. The index of a coefficient is a bit mask plus 1.
+
+### product_truncation
+
+    product_truncation(outer, inner)
+
+Series in the variables of `inner`, whose coefficients are series in the variables of `outer`. Coefficient `i * length(inner) + j`, counted from
+zero, belongs to coefficient i of the outer and j of the inner series.

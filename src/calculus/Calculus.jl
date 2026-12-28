@@ -38,13 +38,15 @@ import ..NuGA: grade, norm_squared, commutator, get_inverse, ∧, scaling_factor
     vector_right_contraction, weight, with_scaling_factor, with_weight
 import ..NuGA.Algebra: algebra, scalar_part, even_part, odd_part, grade_involution, clifford_conjugate, dual, undual, edual, eundual, gp, op,
     lcp, rcp, fdp, hip, acp, sp, egp, elcp, ercp, efdp, ehip, ecp, eacp, esp, anti_commutator, enorm, enorm_squared, enormalized,
-    versor_inverse, hermitian_inverse, dimension, project, scalar_product, to_bivector, to_subspace
+    versor_inverse, hermitian_inverse, dimension, is_k_vector, span_dimension, project, scalar_product, to_bivector, to_subspace
 
 include("truncation.jl")
 include("scalar_jet.jl")
 include("multivector_jet.jl")
 include("operators.jl")
 include("manifolds.jl")
+include("quadrature.jl")
+include("integration.jl")
 include("spaces/matrix_functions.jl")
 include("spaces/rates.jl")
 include("spaces/tangents.jl")

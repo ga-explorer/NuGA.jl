@@ -11,7 +11,8 @@ mutable struct MapCache
     is_isometry::Union{Nothing,Bool}
     factor::Union{Missing,Nothing,Float64}
     principal::Any
-    MapCache() = new(nothing, -1, nothing, nothing, nothing, missing, nothing)
+    factors::Any
+    MapCache() = new(nothing, -1, nothing, nothing, nothing, missing, nothing, nothing)
 end
 
 """

@@ -59,19 +59,32 @@ function body_rates(s::ExtendedPoseStates, x)
 end
 
 """
-    inertial_step(states, x, angular_velocity, acceleration, time, gravity)
+    inertial_step(states, x, angular_velocity, acceleration, time, gravity, slopes = nothing)
 
 The state after a time with a constant angular velocity and a constant measured acceleration, both in the body.
 
 An acceleration sensor at rest measures the opposite of gravity. The result is exact. Returns the state, the derivative F by a change of x, and the
 derivative G by the six numbers of the sensor. F does not depend on x for an error on the body side, and neither does the law `δ' = F δ` depend on the size
 of δ.
+
+`slopes` is the pair of the changes per second of the angular velocity and of the acceleration, for values that change linearly around their given means. The
+first commutator of the Magnus expansion then corrects the result, and the error is of fifth order in the time. This is the coning and sculling correction of
+inertial navigation. G keeps the slopes fixed, as for a bias.
 """
-function inertial_step(s::ExtendedPoseStates, x, w, a, time::Real, g)
+function inertial_step(s::ExtendedPoseStates, x, w, a, time::Real, g, slopes = nothing)
     s.count >= 2 || throw(ArgumentError("an inertial step needs a velocity and a position"))
+    p, by_sensor = zeros(3), eye(9)[:, 1:6]
+    if slopes !== nothing
+        # The correction is t²/12 times the commutator of L with its slope.
+        turn, shift = (time^2 / 12 * hat(v) for v in slopes)
+        by_sensor[1:3, 1:3] -= turn
+        by_sensor[4:6, 4:6] -= turn
+        by_sensor[4:6, 1:3] -= shift
+        w, a, p = w - turn * w, a - turn * a - shift * w, -time^2 / 12 * slopes[2]
+    end
     # The step is the matrix exp(L). It has the block [1 t; 0 1] below, which moves the position with the velocity.
     step = zeros(5, 5)
-    step[1:3, 1:3], step[1:3, 4], step[4, 5] = hat(w), a, 1.0
+    step[1:3, 1:3], step[1:3, 4], step[1:3, 5], step[4, 5] = hat(w), a, p, 1.0
     step = exp(time * step)
     r, t = decode_pose(s, x)
     t2 = copy(t)
@@ -81,10 +94,10 @@ function inertial_step(s::ExtendedPoseStates, x, w, a, time::Real, g)
     y = encode_pose(s, r * turn, eachcol(t2)...)
     # The commutator with L on (ω, velocity, position)
     l = kron(eye(3), hat(w))
-    l[4:6, 1:3], l[7:9, 4:6] = hat(a), -eye(3)
+    l[4:6, 1:3], l[7:9, 1:3], l[7:9, 4:6] = hat(a), hat(p), -eye(3)
     e = exp([-time*l eye(9); zeros(9, 18)])
     f = block_diagonal([e[1:9, 1:9], (Matrix(turn') for _ in 3:s.count)...])
-    b = [time * e[1:9, 10:15]; zeros(dimension(s) - 9, 6)]
+    b = [time * e[1:9, 10:18] * by_sensor; zeros(dimension(s) - 9, 6)]
     is_body(s) && return y, f, b
     up = adjoint_matrix(s, y)
     return y, up * f * adjoint_matrix(s, get_inverse(x)), up * b
@@ -204,18 +217,23 @@ The state is an extended pose (velocity, position, landmarks) and the six biases
 the angular velocity. A zero covariance of the biases means that they are known. The error on the body side follows a linear law exactly if the biases are
 known. With unknown biases the law holds to first order. The options are those of [`KalmanFilter`](@ref).
 
+With the option `coning_correction = true`, a step takes into account that the angular velocity and the acceleration change during the step. Their slopes come
+from the difference to the step before, so this needs steps that follow each other without a gap.
+
 The functions are [`predict_inertial!`](@ref), [`update!`](@ref), [`smooth`](@ref), [`add_landmark!`](@ref), [`add_known_landmark!`](@ref),
 [`remove_landmark!`](@ref), [`pose_parts`](@ref) and [`state_vector`](@ref). [`ExtendedPoseMeasurements`](@ref)`(filter)` makes the measurements.
 """
 struct InertialFilter
     filter::KalmanFilter
     gravity::Vector{Float64}
+    coning_correction::Bool
+    last_step::Vector{Tuple{Vector{Float64},Vector{Float64},Float64}}    # empty or one step
 end
-function InertialFilter(start::Gaussian; gravity = [0.0, 0.0, -9.80665], options...)
+function InertialFilter(start::Gaussian; gravity = [0.0, 0.0, -9.80665], coning_correction = false, options...)
     s = start.states
     s isa ProductStates && length(s.parts) == 2 && s.parts[1] isa ExtendedPoseStates && s.parts[1].count >= 2 && is_body(s.parts[1]) && dimension(s.parts[2]) == 6 ||
         throw(ArgumentError("the state must be an extended pose with its error on the body side, and six biases"))
-    return InertialFilter(KalmanFilter(start; options...), gravity)
+    return InertialFilter(KalmanFilter(start; options...), gravity, coning_correction, [])
 end
 function InertialFilter(rotation::AbstractMatrix, velocity, position, p; biases = zeros(6), bias_covariance = nothing, options...)
     s = ExtendedPoseStates(2)
@@ -257,8 +275,17 @@ A step with the measured angular velocity and acceleration of the body.
 """
 function predict_inertial!(f::InertialFilter, w, a, time::Real, noise = nothing, bias_noise = nothing)
     q, change, s = covariance(noise, 6), covariance(bias_noise, 6), poses(f)
+    slopes = nothing
+    if f.coning_correction
+        if !isempty(f.last_step)
+            w0, a0, time0 = only(f.last_step)
+            slopes = 2 / (time + time0) * (w - w0), 2 / (time + time0) * (a - a0)
+            empty!(f.last_step)
+        end
+        push!(f.last_step, (copy(w), copy(a), time))
+    end
     predict_with!(f.filter) do x
-        y, m, b = inertial_step(s, x[1], w - x[2][1:3], a - x[2][4:6], time, f.gravity)
+        y, m, b = inertial_step(s, x[1], w - x[2][1:3], a - x[2][4:6], time, f.gravity, slopes)
         (y, x[2]), [m -b; zeros(6, dimension(s)) eye(6)], join_covariances(propagate(q, b), change)
     end
     return f
